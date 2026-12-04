@@ -1,28 +1,38 @@
 import { dialog, shell, type BrowserWindow } from 'electron'
 import { open, readdir } from 'node:fs/promises'
 import path from 'node:path'
-import { hasCode, type Workspaces } from './workspace'
+import { type Workspaces } from './workspace'
+import { WorkspaceFiles } from './shared/WorkspaceFiles'
 
+/** Checks that an IPC value is a string. */
 const string = (value: unknown): value is string => typeof value === 'string'
+/** Checks that an IPC value is a Boolean. */
 const boolean = (value: unknown): value is boolean => typeof value === 'boolean'
+/** Checks that an IPC value is an array containing only strings. */
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(string)
+/** Accepts a string or the absence of a selected document. */
 const nullableString = (value: unknown): value is string | null => value === null || string(value)
+/** Checks that a scroll offset is finite and nonnegative. */
 const scroll = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
+/** Accepts the allowed file-tree entry kinds. */
 const entryKind = (value: unknown): value is 'folder' | 'file' => value === 'folder' || value === 'file'
 const imageTypes = new Map([
   ['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'],
   ['.webp', 'image/webp'], ['.avif', 'image/avif'], ['.bmp', 'image/bmp'],
 ])
 const attachments = new Set([...imageTypes.keys(), '.pdf', '.txt', '.csv', '.mp3', '.mp4', '.ogg', '.wav', '.webm'])
+/** Type guard for an individual IPC command argument. */
 type Validator<T> = (value: unknown) => value is T
 
+/** Pairs a command handler with runtime validation of its argument tuple. */
 function command<Args extends unknown[], Result>(
   validators: { [K in keyof Args]: Validator<Args[K]> },
   run: (...args: Args) => Result,
 ) {
   return {
     run,
+    /** Validates the entire payload before running the desktop handler. */
     dispatch(args: unknown[]) {
       if (args.length !== validators.length || !validators.every((validate, i) => validate(args[i]))) {
         throw new Error('Invalid desktop request.')
@@ -32,12 +42,16 @@ function command<Args extends unknown[], Result>(
   }
 }
 
+/** Builds the typed IPC handlers and attaches them to the current workspace. */
 export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, close: () => void) {
+  /** Reads the current workspace and registry snapshot. */
   const snapshot = () => workspaces.snapshot()
   const filters = [{ name: 'Markdown', extensions: ['md', 'markdown'] }]
+  /** Prompts for a directory and returns the selected path, if any. */
   async function pickFolder(title: string) {
     return (await dialog.showOpenDialog(window, { title, properties: ['openDirectory'] })).filePaths[0]
   }
+  /** Prompts for an explicit potentially destructive action. */
   async function confirm(message: string, detail: string, action: string) {
     return (await dialog.showMessageBox(window, {
       type: 'warning', message, detail,
@@ -98,8 +112,8 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
       return snapshot()
     }),
     readSession: command([string], (token) => workspaces.readSession(token)),
-    saveSession: command([string, nullableString, strings, scroll], (token, document, expanded, position) =>
-      workspaces.saveSession(token, { document, expanded, scroll: position }),
+    saveSession: command([string, nullableString, strings, scroll, scroll], (token, document, expanded, position, treeScroll) =>
+      workspaces.saveSession(token, { document, expanded, scroll: position, treeScroll }),
     ),
     read: command([string, string], (token, relative) => workspaces.currentDocument(token, relative)),
     image: command([string, string], async (token, relative) => {
@@ -163,7 +177,7 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
         await shell.trashItem(file)
         return true
       } catch (error) {
-        if (hasCode(error, 'ENOENT', 'EACCES', 'EPERM')) throw error
+        if (WorkspaceFiles.hasCode(error, 'ENOENT', 'EACCES', 'EPERM')) throw error
       }
       if (!await confirm('Trash is unavailable. Delete permanently?',
         'The selected item and any contents will be permanently deleted.', 'Delete Permanently')) return false
@@ -186,4 +200,5 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
   }
 }
 
+/** Map of desktop command names to their validated handlers. */
 export type DesktopCommands = ReturnType<typeof desktopCommands>

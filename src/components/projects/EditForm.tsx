@@ -1,0 +1,61 @@
+import { useRef, useState, type FormEvent } from 'react'
+import type { PanelForm } from '../../state/app-store'
+import type { Entry } from '../../workspace'
+import { Navigation } from '../../shared/Navigation'
+import { DesktopErrors } from '../../shared/DesktopErrors'
+import { Dropdown } from '../ui/Dropdown'
+import { Modal } from '../ui/Modal'
+
+/** Data and callbacks for the create, rename, and move dialogs. */
+interface EditFormProps {
+  form: PanelForm
+  folders: Entry[]
+  onSubmit: (name: string, folder: string) => Promise<boolean>
+  onCancel: () => void
+}
+
+/** Captures a file or project change and displays any failure without closing the form. */
+export function EditForm({ form, folders, onSubmit, onCancel }: EditFormProps) {
+  const input = useRef<HTMLInputElement>(null)
+  const [name, setName] = useState(form.kind === 'rename-project' ? form.project.name :
+    form.kind === 'move-entry' ? form.entry.name : '')
+  const [destination, setDestination] = useState(form.kind === 'move-entry' ? Navigation.parent(form.entry.path) : '')
+  const [submitting, setSubmitting] = useState(false)
+  const [error, setError] = useState('')
+  const title = form.kind === 'new-project' ? 'Create project' : form.kind === 'rename-project' ? 'Rename project' :
+    form.kind === 'move-entry' ? 'Move or rename' : form.entryKind === 'file' ? 'New Markdown file' : 'New folder'
+
+  /** Submits the form once and keeps its values available for retry on failure. */
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (submitting) return
+    setSubmitting(true)
+    setError('')
+    try {
+      if (await onSubmit(name.trim(), destination)) onCancel()
+    } catch (reason) {
+      setError(DesktopErrors.message(reason))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return <Modal label={title} locked={submitting} initialFocus={input} onClose={onCancel}>
+    <form onSubmit={submit}>
+      <h2>{title}</h2>
+      <label>Name <input ref={input} value={name} onChange={(event) => setName(event.target.value)}
+        required={form.kind !== 'new-project'} disabled={submitting} /></label>
+      {form.kind === 'new-project' && <p>Leave the name empty to use an existing empty folder.</p>}
+      {form.kind === 'move-entry' && <label>Destination
+        <Dropdown label="Destination" value={destination} disabled={submitting} onChange={setDestination}
+          options={[{ value: '', label: 'Project root' }, ...folders.filter((folder) =>
+            !Navigation.contains(folder.path, form.entry.path)).map((folder) => ({ value: folder.path, label: folder.path }))]} />
+      </label>}
+      {error && <p role="alert">{error}</p>}
+      <div className="tools">
+        <button type="button" onClick={onCancel} disabled={submitting}>Cancel</button>
+        <button className="apply" disabled={submitting}>{form.kind === 'new-project' ? 'Choose folder' : 'Continue'}</button>
+      </div>
+    </form>
+  </Modal>
+}

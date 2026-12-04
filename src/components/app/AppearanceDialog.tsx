@@ -1,0 +1,49 @@
+import { Laptop, Moon, Sun, X } from 'lucide-react'
+import { appStore, useApp } from '../../state/app-store'
+import { sizes, widths, type Appearance } from '../../state/appearance'
+import { ChoiceGroup } from '../ui/ChoiceGroup'
+import { Dropdown } from '../ui/Dropdown'
+import { Modal } from '../ui/Modal'
+
+const themeChoices = [
+  { value: 'system', content: <><Laptop />system</> },
+  { value: 'light', content: <><Sun />light</> },
+  { value: 'dark', content: <><Moon />dark</> },
+] as const
+const widthOptions = widths.map((value) => ({ value, label: value.charAt(0).toUpperCase() + value.slice(1) }))
+const sizeOptions = sizes.map((value) => ({ value, label: value + ' px' }))
+
+/** Allows a parent to dismiss the appearance dialog. */
+interface AppearanceDialogProps { onClose: () => void }
+
+/** Changes theme, reading width, and text size in the shared renderer store. */
+export function AppearanceDialog({ onClose }: AppearanceDialogProps) {
+  const settings = useApp((state) => state.settings)
+
+  /** Changes a single setting without resetting other appearance preferences. */
+  function update(patch: Partial<Appearance>) {
+    appStore.setState((state) => ({ settings: { ...state.settings, ...patch } }))
+  }
+
+  return <Modal label="Appearance" className="settings-dialog" onClose={onClose}>
+    <div className="dialog-heading">
+      <h2>Appearance</h2>
+      <button className="icon-button" aria-label="Close settings" onClick={onClose}><X /></button>
+    </div>
+    <div className="settings-row">
+      <span>Theme</span>
+      <ChoiceGroup label="Theme" className="choice-group" value={settings.theme} items={themeChoices}
+        onChange={(theme) => update({ theme })} />
+    </div>
+    <div className="settings-row">
+      <label htmlFor="reading-width">Reading width</label>
+      <Dropdown id="reading-width" label="Reading width" value={settings.width} options={widthOptions}
+        onChange={(width) => update({ width })} />
+    </div>
+    <div className="settings-row">
+      <label htmlFor="reading-size">Text size</label>
+      <Dropdown id="reading-size" label="Text size" value={settings.size} options={sizeOptions}
+        onChange={(size) => update({ size })} />
+    </div>
+  </Modal>
+}

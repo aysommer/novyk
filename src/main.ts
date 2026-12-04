@@ -1,11 +1,12 @@
 import { app, BrowserWindow, ipcMain, Menu } from 'electron'
 import assert from 'node:assert/strict'
-import { copyFile, mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { changedChannel, closeChannel, desktopChannel, menuChannel, type MenuAction } from './contract'
 import { desktopCommands } from './desktop-api'
-import { hasCode, Workspaces } from './workspace'
+import { Workspaces } from './workspace'
+import { WorkspaceFiles } from './shared/WorkspaceFiles'
 
 app.commandLine.appendSwitch('disable-background-networking')
 app.commandLine.appendSwitch('disable-component-update')
@@ -15,16 +16,39 @@ const smoke = process.argv.includes('--prototype-smoke')
 const smokeFixture = path.join(__dirname, '..', 'fixtures', 'prototype.md')
 let window: BrowserWindow | null = null
 
+/** Maps filesystem failures to user-visible messages. */
 function readableError(error: unknown) {
-  if (hasCode(error, 'EACCES', 'EPERM', 'EROFS')) return 'Permission denied. Check access to this file or folder.'
-  if (hasCode(error, 'ENOENT', 'ENOTDIR')) return 'The file or folder is no longer available.'
-  if (hasCode(error, 'ENOSPC', 'EDQUOT')) return 'There is not enough disk space.'
-  if (hasCode(error, 'EEXIST', 'ENOTEMPTY')) return 'A file or folder with that name already exists.'
-  if (hasCode(error, 'EBUSY', 'ETXTBSY')) return 'This file is in use.'
-  if (hasCode(error, 'EXDEV')) return 'Moving between filesystems is unavailable.'
+  if (WorkspaceFiles.hasCode(error, 'EACCES', 'EPERM', 'EROFS')) return 'Permission denied. Check access to this file or folder.'
+  if (WorkspaceFiles.hasCode(error, 'ENOENT', 'ENOTDIR')) return 'The file or folder is no longer available.'
+  if (WorkspaceFiles.hasCode(error, 'ENOSPC', 'EDQUOT')) return 'There is not enough disk space.'
+  if (WorkspaceFiles.hasCode(error, 'EEXIST', 'ENOTEMPTY')) return 'A file or folder with that name already exists.'
+  if (WorkspaceFiles.hasCode(error, 'EBUSY', 'ETXTBSY')) return 'This file is in use.'
+  if (WorkspaceFiles.hasCode(error, 'EXDEV')) return 'Moving between filesystems is unavailable.'
   return error instanceof Error ? error.message : 'The desktop operation failed.'
 }
 
+/** Creates two disposable projects, one with enough rows to exercise virtualization. */
+async function prepareSmokeProjects(temporary: string, workspaces: Workspaces) {
+  const project = path.join(temporary, 'Smoke workspace')
+  const second = path.join(temporary, 'Second workspace')
+  const largeFolder = path.join(project, 'Bulk notes')
+  await mkdir(largeFolder, { recursive: true })
+  await mkdir(second)
+  await writeFile(path.join(second, 'second.md'), '# Second project')
+  for (let start = 0; start < 1250; start += 50) {
+    await Promise.all(Array.from({ length: 50 }, (_, index) => {
+      const file = 'note-' + String(start + index).padStart(4, '0') + '.md'
+      return writeFile(path.join(largeFolder, file), '# ' + file)
+    }))
+  }
+  const source = path.join(project, 'example.md')
+  await copyFile(smokeFixture, source)
+  await workspaces.openFolder(second)
+  await workspaces.openFolder(project)
+  return source
+}
+
+/** Creates the secured Electron window and starts its workspace and IPC lifecycle. */
 async function openWindow() {
   const temporary = smoke ? await mkdtemp(path.join(app.getPath('temp'), 'novyk-smoke-')) : null
   const view = new BrowserWindow({
@@ -83,6 +107,7 @@ async function openWindow() {
   view.webContents.session.webRequest.onBeforeRequest((details, callback) => {
     callback({ cancel: /^(https?|wss?):/i.test(details.url) })
   })
+  /** Builds a native menu callback that notifies the current renderer. */
   const menuAction = (action: MenuAction) => () => {
     if (!view.isDestroyed()) view.webContents.send(menuChannel, action)
   }
@@ -101,19 +126,13 @@ async function openWindow() {
   ]))
 
   try {
-    let sourceFile: string | null = null
-    if (temporary) {
-      const project = path.join(temporary, 'Smoke workspace')
-      await mkdir(project)
-      sourceFile = path.join(project, 'example.md')
-      await copyFile(smokeFixture, sourceFile)
-      await workspaces.openFolder(project)
-    }
+    const sourceFile = temporary ? await prepareSmokeProjects(temporary, workspaces) : null
     await view.loadFile(renderer)
 
     if (sourceFile) {
       await view.webContents.executeJavaScript(`
         (async () => {
+          // Wait for IPC and renderer commits before interacting with the next control.
           const waitFor = async (description, find) => {
             for (let attempt = 0; attempt < 160; attempt++) {
               const result = find()
@@ -122,6 +141,7 @@ async function openWindow() {
             }
             throw new Error('Waiting for ' + description + ': ' + document.body.innerText)
           }
+          // Locate a button by its accessible label or visible text.
           const button = (label) => [...document.querySelectorAll('button')]
             .find((item) => (item.getAttribute('aria-label') ?? item.textContent) === label && !item.disabled)
           const status = await window.novyk.call('snapshot')
@@ -153,26 +173,87 @@ async function openWindow() {
           await waitFor('saved status', () => document.querySelector('[role=status]')?.textContent === 'Saved')
           const heading = await waitFor('outline', () => document.querySelector('aside[aria-label="Document outline"] button'))
           heading.click()
-          if (document.activeElement?.dataset.heading !== 'markdown-preview') throw new Error('Outline did not focus the heading')
+          await waitFor('focused heading', () => document.activeElement?.dataset.heading === 'markdown-preview')
           button('Visual').click()
           await waitFor('block insertion button', () => button('Add block')).then((add) => add.click())
           await waitFor('insert table', () => button('Table')).then((table) => table.click())
           await waitFor('visual table', () => document.querySelector('.tiptap table'))
           await waitFor('undo block insertion', () => button('Undo block change')).then((undo) => undo.click())
           await waitFor('undo completed', () => document.querySelector('[role=status]')?.textContent === 'Saved')
-          button('Appearance').click()
-          await waitFor('appearance dialog', () => document.querySelector('.settings-dialog[open]'))
+          // Simulate ordinary key navigation within the open app.
+          const press = (target, key) => target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
+          const appearance = button('Appearance')
+          appearance.focus()
+          appearance.click()
+          await waitFor('appearance dialog', () => document.querySelector('.settings-dialog[role="dialog"]'))
           button('dark').click()
           await waitFor('dark appearance', () => document.documentElement.dataset.theme === 'dark')
-          button('Close settings').click()
+          press(document.activeElement, 'Escape')
+          await waitFor('modal closed and focus restored', () =>
+            !document.querySelector('.settings-dialog') && document.activeElement === appearance)
           button('Source').click()
           await waitFor('source editor', () => document.querySelector('.cm-content')?.textContent.includes('preserve-me'))
+          button('Bulk notes').click()
+          const tree = await waitFor('expanded file tree', () => {
+            const container = document.querySelector('.virtual-tree')
+            return container?.querySelector('[aria-label="note-0000.md"]') ? container : null
+          })
+          tree.focus()
+          press(tree, 'End')
+          await waitFor('virtual tree scrolling', () => tree.scrollTop > 20000)
+          if (tree.querySelectorAll('[role=treeitem]').length > 40 ||
+              document.getElementById(tree.getAttribute('aria-activedescendant'))?.getAttribute('aria-label') !== 'example.md') {
+            throw new Error('Virtual tree did not maintain a bounded range and the active row')
+          }
+          document.querySelector('.quick-link').click()
+          const input = await waitFor('file finder input', () => document.querySelector('.quick-open input[role=combobox]'))
+          await waitFor('mounted finder options', () => document.querySelector('.quick-results [role=option]'))
+          if (document.querySelectorAll('.quick-results [role=option]').length > 35) {
+            throw new Error('File finder mounted more than its visible range')
+          }
+          const firstOption = input.getAttribute('aria-activedescendant')
+          press(input, 'ArrowDown')
+          await waitFor('finder keyboard selection', () => {
+            const activeOption = input.getAttribute('aria-activedescendant')
+            return activeOption !== firstOption && document.getElementById(activeOption)?.getAttribute('aria-selected') === 'true'
+          })
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'note-1249')
+          input.dispatchEvent(new Event('input', { bubbles: true }))
+          await waitFor('finder matches beyond the old result limit', () =>
+            document.querySelector('.quick-results [role=option]')?.textContent.includes('note-1249.md'))
+          press(input, 'Escape')
+          await waitFor('file finder closed', () => !document.querySelector('.quick-open'))
+          if (tree.scrollTop <= 20000) throw new Error('Closing the file finder moved the tree')
+
+          // Switch through the project manager to verify that each tree restores its own offset.
+          const activate = async (name) => {
+            document.querySelector('.project-switch').click()
+            const project = await waitFor(name + ' project action', () =>
+              [...document.querySelectorAll('.project-card')].find((item) =>
+                item.querySelector('strong')?.textContent === name)?.querySelector('button'))
+            project.click()
+            await waitFor(name + ' project restored', () =>
+              document.querySelector('.project-switch span')?.textContent === name &&
+              !document.querySelector('.project-card'))
+          }
+          await activate('Second workspace')
+          await waitFor('second project files', () => button('second.md'))
+          await activate('Smoke workspace')
+          const restored = await window.novyk.call('snapshot')
+          const session = await window.novyk.call('readSession', restored.active.token)
+          if (session.treeScroll <= 20000 || !session.expanded.includes('Bulk notes')) {
+            throw new Error('First project tree state was not saved: ' + JSON.stringify(session))
+          }
+          await waitFor('first project scroll position restored', () =>
+            document.querySelector('.virtual-tree')?.scrollTop > 20000)
+          await waitFor('first project document restored', () =>
+            document.querySelector('section')?.textContent.includes('Updated paragraph.'))
         })()
       `)
       const expected = (await readFile(smokeFixture, 'utf8'))
         .replace('Edit this sample paragraph.', 'Updated paragraph.')
       assert.equal(await readFile(sourceFile, 'utf8'), expected)
-      console.log('Electron workspace, block editor, themes, outline, and disk write: OK')
+      console.log('Electron editor, Base UI focus, virtual lists, project restoration, and disk write: OK')
     }
   } finally {
     if (temporary) {
@@ -185,6 +266,7 @@ async function openWindow() {
   if (smoke) app.exit(0)
 }
 
+/** Logs a startup or smoke-test failure and exits with an error code. */
 function reportFailure(error: unknown) {
   console.error(error)
   app.exit(1)

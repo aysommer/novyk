@@ -14,7 +14,7 @@ npm run build
 npm start
 ```
 
-After building, `npm run test:electron` opens a temporary workspace, edits a Markdown file through the app, and verifies the resulting file on disk. It also checks outline navigation, block insertion and undo, theme switching, and Source mode. A graphical or virtual display is required. The cloud Linux test runs with `--no-sandbox` because that environment cannot launch the Chromium sandbox. The application configuration enables sandboxing and context isolation.
+After building, `npm run test:electron` opens two temporary workspaces, edits a Markdown file through the app, and verifies the resulting file on disk. It checks outline navigation, block insertion and undo, theme switching, and Source mode. It also checks dialog focus restoration, keyboard navigation against a project with 1,250 generated notes, and restoration of the document and tree scroll position after a project switch. A graphical or virtual display is required. The cloud Linux test runs with `--no-sandbox` because that environment cannot launch the Chromium sandbox. The application configuration enables sandboxing and context isolation.
 
 `npm run package:win` builds an NSIS installer for Windows x64 under `release/`. Cross-building on Linux requires Wine. The cloud Wine runtime failed while creating the NSIS uninstaller, so verification there used a portable ZIP:
 
@@ -42,6 +42,13 @@ The prototype ZIP passed integrity checks. Native file dialogs, trash behavior, 
 Visual edits replace the selected source range and verify the resulting structure against adjacent Markdown. Unchanged text is preserved, including frontmatter, comments, unsupported syntax, and the original line endings outside edited ranges. If a block changes meaning during a Tiptap round trip or an edit would change neighboring syntax, the app offers Source mode. Tests compare the bytes outside edits and verify block insertion and deletion with surrounding content.
 
 The prototype uses Vite + React. The Astro static build with an interactive React component produced paths such as `/./_astro/…` even with `base: './'`. Vite produces relative asset links suitable for Electron's `file:` renderer.
+
+## Renderer architecture
+
+- Each React component has its own file under `src/components`. The app-owned controls in `components/ui` wrap Base UI primitives.
+- The Zustand store holds workspace and editor state shared across views, along with appearance preferences and scroll positions. Forms, editor selections, and dialogs keep local UI state. The workspace controller serializes operations and rejects stale watcher results before they can overwrite a draft or a different project.
+- TanStack Virtual bounds mounted rows in the file tree and quick-open results to the viewport plus overscan and the active keyboard row.
+- Electron main owns file access and persisted project sessions. Shared classes under `src/shared` handle paths, file operations, error messages, and list navigation. The Markdown classes preserve source ranges and validate link destinations.
 
 ## Local model smoke test
 
