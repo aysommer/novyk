@@ -14,7 +14,7 @@ npm run build
 npm start
 ```
 
-After building, `npm run test:electron` opens a temporary workspace, edits a Markdown file through the app, and verifies the resulting file on disk. A graphical or virtual display is required. The cloud Linux test runs with `--no-sandbox` because that environment cannot launch the Chromium sandbox. The application configuration enables sandboxing and context isolation.
+After building, `npm run test:electron` opens a temporary workspace, edits a Markdown file through the app, and verifies the resulting file on disk. It also checks outline navigation, block insertion and undo, theme switching, and Source mode. A graphical or virtual display is required. The cloud Linux test runs with `--no-sandbox` because that environment cannot launch the Chromium sandbox. The application configuration enables sandboxing and context isolation.
 
 `npm run package:win` builds an NSIS installer for Windows x64 under `release/`. Cross-building on Linux requires Wine. The cloud Wine runtime failed while creating the NSIS uninstaller, so verification there used a portable ZIP:
 
@@ -32,11 +32,14 @@ The prototype ZIP passed integrity checks. Native file dialogs, trash behavior, 
 - Select a directory or a document in the file tree to create, move, rename, or delete entries. File creation uses `.md` by default. Deletion uses the operating system trash when available and asks before falling back to permanent deletion.
 - Save with **Save** or Ctrl/Cmd+S. The application checks whether the file changed on disk and offers to reload, save a copy, or overwrite the observed disk version. Switching away from a dirty editor prompts for a decision.
 
-## Markdown fidelity
+## Editor and appearance
 
-Reading uses remark with GFM and YAML frontmatter. Source mode uses CodeMirror. The Tiptap prototype edits one simple paragraph, replaces only its source range, and checks that adjacent block structures are unchanged. More complex edits use Source mode.
+- **Read** includes an outline, heading navigation, syntax-highlighted code, sanitized embedded HTML, and workspace links. Local raster images render on demand. External links open in the system browser when selected. Supported local attachments open in their registered system viewer.
+- **Visual** edits one block at a time. Use the edit control next to a block or double-click its preview. Use **Add block** or press `/` at the start of an editor block to insert paragraphs, headings, lists, tasks, quotes, code, tables, images, or dividers. Format selections in the editing toolbar. Undo and redo are available for typing and applied block changes.
+- **Source** edits the entire Markdown file in CodeMirror. Edit frontmatter, comments, unknown extensions, and constructs that cannot be round-tripped safely here.
+- **Appearance** controls the light, dark, or system theme, line width, and text size. The sidebar and outline can be collapsed. Ctrl/Cmd+K finds files by name or path inside the active project.
 
-Tests compare all bytes outside the edited paragraph, covering YAML, comments, a GFM table and task list, a link, unsupported syntax, a BOM, and CRLF line endings.
+Visual edits replace the selected source range and verify the resulting structure against adjacent Markdown. Unchanged text is preserved, including frontmatter, comments, unsupported syntax, and the original line endings outside edited ranges. If a block changes meaning during a Tiptap round trip or an edit would change neighboring syntax, the app offers Source mode. Tests compare the bytes outside edits and verify block insertion and deletion with surrounding content.
 
 The prototype uses Vite + React. The Astro static build with an interactive React component produced paths such as `/./_astro/…` even with `base: './'`. Vite produces relative asset links suitable for Electron's `file:` renderer.
 

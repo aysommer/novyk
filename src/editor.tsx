@@ -1,11 +1,11 @@
-import { useImperativeHandle, type Ref } from 'react'
-import Markdown from 'react-markdown'
+import { useEffect, useMemo, useState, createElement, type MouseEvent } from 'react'
+import Markdown, { type Components } from 'react-markdown'
 import CodeMirror from '@uiw/react-codemirror'
 import { markdown } from '@codemirror/lang-markdown'
-import { useEditor, EditorContent } from '@tiptap/react'
-import StarterKit from '@tiptap/starter-kit'
-import { Markdown as TiptapMarkdown } from '@tiptap/markdown'
-import { editableParagraph, markdownPlugins, replaceParagraph } from './markdown'
+import rehypeRaw from 'rehype-raw'
+import rehypeSanitize from 'rehype-sanitize'
+import rehypeHighlight from 'rehype-highlight'
+import { documentLink, markdownPlugins, outline } from './markdown'
 
 export type Mode = 'read' | 'visual' | 'source'
 
@@ -15,81 +15,79 @@ export const modes: Record<Mode, string> = {
   source: 'Source',
 }
 
-export interface VisualDraft { value(): string }
-
-export function VisualEditor({ source, onApply, onError, onPending, draftRef }: {
-  source: string
-  onApply: (value: string) => void
-  onError: (message: string) => void
-  onPending: (dirty: boolean) => void
-  draftRef: Ref<VisualDraft>
-}) {
-  const paragraph = editableParagraph(source)
-  const initialContent = {
-    type: 'doc',
-    content: [{
-      type: 'paragraph',
-      content: paragraph ? [{ type: 'text', text: paragraph.text }] : [],
-    }],
-  }
-  const editor = useEditor({
-    extensions: [
-      StarterKit.configure({
-        blockquote: false, bulletList: false, code: false, codeBlock: false,
-        heading: false, horizontalRule: false, link: false, listItem: false,
-        orderedList: false, strike: false, underline: false,
-      }),
-      TiptapMarkdown,
-    ],
-    content: initialContent,
-    onUpdate({ editor: view }) {
-      onPending(!view.state.doc.eq(view.schema.nodeFromJSON(initialContent)))
-    },
-  })
-
-  function value() {
-    if (!editor || editor.state.doc.eq(editor.schema.nodeFromJSON(initialContent))) return source
-    return replaceParagraph(source, editor.getMarkdown())
-  }
-
-  useImperativeHandle(draftRef, () => ({ value }))
-
-  if (!paragraph) return <p>Open Source mode to edit this document.</p>
-
-  function apply() {
-    if (!editor) return
-    try {
-      onApply(value())
-    } catch (error) {
-      onError(error instanceof Error ? error.message : String(error))
-    }
-  }
-
-  return <>
-    <p className="hint">Edit a simple paragraph here. Use Source mode for other changes.</p>
-    <div className="tools">
-      <button onClick={() => editor?.chain().focus().toggleBold().run()}>Bold</button>
-      <button onClick={() => editor?.chain().focus().toggleItalic().run()}>Italic</button>
-    </div>
-    <EditorContent editor={editor} />
-    <div className="tools">
-      <button className="apply" onClick={apply}>Apply to document</button>
-      <button onClick={() => editor?.commands.setContent(initialContent)}>Reset paragraph</button>
-    </div>
-  </>
-}
-
 const sourceExtensions = [markdown()]
+const rehype = [rehypeRaw, rehypeSanitize, rehypeHighlight]
 
-export function SourceEditor({ source, onChange }: { source: string; onChange: (value: string) => void }) {
+export function SourceEditor({ source, onChange, dark }: {
+  source: string
+  onChange: (value: string) => void
+  dark: boolean
+}) {
   const crlf = source.includes('\r\n') && !source.replaceAll('\r\n', '').includes('\n')
-  return <CodeMirror value={source.replaceAll('\r\n', '\n')} extensions={sourceExtensions}
+  return <CodeMirror value={source.replaceAll('\r\n', '\n')} extensions={sourceExtensions} theme={dark ? 'dark' : 'light'}
+    aria-label="Markdown source"
     onChange={(value) => onChange(crlf ? value.replaceAll('\n', '\r\n') : value)} />
 }
 
-export function Reader({ source }: { source: string }) {
-  return <Markdown remarkPlugins={markdownPlugins} skipHtml
-    components={{ img: ({ alt }) => <span>{alt}</span>, a: ({ children }) => <span>{children}</span> }}>
-    {source}
-  </Markdown>
+export interface DocumentScope {
+  token: string
+  path: string
+  project: boolean
+}
+
+interface ReaderProps {
+  source: string
+  scope?: DocumentScope
+  preview?: boolean
+  onLink?: (target: NonNullable<ReturnType<typeof documentLink>>) => void
+}
+
+function InlineImage({ src, alt, scope }: { src?: string; alt?: string; scope?: DocumentScope }) {
+  const target = src && scope?.project ? documentLink(scope.path, src) : null
+  const path = target?.kind === 'attachment' ? target.path : null
+  const token = scope?.token
+  const [image, setImage] = useState<{ path: string; token: string; data: string } | null>(null)
+  useEffect(() => {
+    if (!token || !path) return
+    let cancelled = false
+    void window.novyk.call('image', token, path).then((data) => {
+      if (!cancelled && data) setImage({ path, token, data })
+    }).catch(() => {})
+    return () => { cancelled = true }
+  }, [path, token])
+
+  if (image && image.path === path && image.token === token) {
+    return <img loading="lazy" src={image.data} alt={alt ?? ''} />
+  }
+  return <span className="image-placeholder" role="img" aria-label={alt || 'Image unavailable'}>
+    {alt || 'Image unavailable'}
+  </span>
+}
+
+export function Reader({ source, scope, preview = false, onLink }: ReaderProps) {
+  const text = source.replace(/^\uFEFF/, '')
+  const headings = useMemo(() => new Map(outline(text).map((heading) => [heading.offset, heading])), [text])
+  const components: Components = {
+    img: ({ src, alt }) => <InlineImage src={typeof src === 'string' ? src : undefined} alt={alt} scope={scope} />,
+    a: ({ href, children }) => {
+      const target = href && scope && documentLink(scope.path, href)
+      if (preview || !target || !onLink || (!scope?.project && ['document', 'attachment'].includes(target.kind))) {
+        return <span className="link-label">{children}</span>
+      }
+      function follow(event: MouseEvent) {
+        event.preventDefault()
+        if (target) onLink?.(target)
+      }
+      return <a href={href} onClick={follow} onAuxClick={(event) => event.preventDefault()}>{children}</a>
+    },
+  }
+  for (const tag of ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const) {
+    components[tag] = ({ node, children }) => {
+      const offset = node?.position?.start.offset
+      const heading = offset === undefined ? undefined : headings.get(offset)
+      return createElement(tag, preview ? {} : { 'data-heading': heading?.slug }, children)
+    }
+  }
+
+  return <Markdown remarkPlugins={markdownPlugins} rehypePlugins={rehype} components={components}>{text}</Markdown>
 }

@@ -133,6 +133,8 @@ async function openWindow() {
           await waitFor('rendered table', () => document.querySelector('section table tbody'))
           const visual = await waitFor('visual mode button', () => button('Visual'))
           visual.click()
+          const editParagraph = await waitFor('paragraph block', () => button('Edit Paragraph 3'))
+          editParagraph.click()
           const editor = await waitFor('visual editor', () => document.querySelector('.tiptap'))
           editor.focus()
           const range = document.createRange()
@@ -144,20 +146,38 @@ async function openWindow() {
           }
           await waitFor('typed text', () => editor.textContent === 'Updated paragraph.')
           await waitFor('visual draft', () => document.querySelector('[role=status]')?.textContent === 'Unsaved changes')
-          button('Apply to document').click()
+          button('Apply block').click()
           await waitFor('applied draft', () => !document.querySelector('.tiptap') &&
             document.querySelector('section')?.textContent.includes('Updated paragraph.'))
           await waitFor('enabled Save', () => button('Save')).then((save) => save.click())
           await waitFor('saved status', () => document.querySelector('[role=status]')?.textContent === 'Saved')
+          const heading = await waitFor('outline', () => document.querySelector('aside[aria-label="Document outline"] button'))
+          heading.click()
+          if (document.activeElement?.dataset.heading !== 'markdown-preview') throw new Error('Outline did not focus the heading')
+          button('Visual').click()
+          await waitFor('block insertion button', () => button('Add block')).then((add) => add.click())
+          await waitFor('insert table', () => button('Table')).then((table) => table.click())
+          await waitFor('visual table', () => document.querySelector('.tiptap table'))
+          await waitFor('undo block insertion', () => button('Undo block change')).then((undo) => undo.click())
+          await waitFor('undo completed', () => document.querySelector('[role=status]')?.textContent === 'Saved')
+          button('Appearance').click()
+          await waitFor('appearance dialog', () => document.querySelector('.settings-dialog[open]'))
+          button('dark').click()
+          await waitFor('dark appearance', () => document.documentElement.dataset.theme === 'dark')
+          button('Close settings').click()
+          button('Source').click()
+          await waitFor('source editor', () => document.querySelector('.cm-content')?.textContent.includes('preserve-me'))
         })()
       `)
       const expected = (await readFile(smokeFixture, 'utf8'))
         .replace('Edit this sample paragraph.', 'Updated paragraph.')
       assert.equal(await readFile(sourceFile, 'utf8'), expected)
-      console.log('Electron workspace, renderer, IPC, and disk write: OK')
+      console.log('Electron workspace, block editor, themes, outline, and disk write: OK')
     }
   } finally {
     if (temporary) {
+      if (!view.isDestroyed()) view.destroy()
+      await queue
       workspaces.dispose()
       await rm(temporary, { recursive: true, force: true })
     }
@@ -177,7 +197,7 @@ if (smoke || app.requestSingleInstanceLock()) {
     if (!window) void openWindow().catch(reportFailure)
   })
   app.on('window-all-closed', () => {
-    if (process.platform !== 'darwin') app.quit()
+    if (!smoke && process.platform !== 'darwin') app.quit()
   })
 } else {
   app.quit()

@@ -1,6 +1,13 @@
-import { useEffect, useEffectEvent, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useEffectEvent, useRef, useState, useMemo, type CSSProperties, type FormEvent } from 'react'
 import { createRoot } from 'react-dom/client'
-import { modes, Reader, SourceEditor, VisualEditor, type Mode, type VisualDraft } from './editor'
+import { modes, Reader, SourceEditor, type Mode } from './editor'
+import { VisualEditor, type VisualDraft } from './visual-editor'
+import { AppearanceDialog, useAppearance } from './appearance'
+import { documentLink, outline } from './markdown'
+import {
+  BookOpen, Check, ChevronDown, ChevronRight, Code2, FilePlus2, FileText, Folder, FolderOpen,
+  FolderPlus, ListTree, NotebookPen, PanelLeft, PencilLine, RefreshCw, Save, Search, Settings2, X,
+} from 'lucide-react'
 import type { CommandResult, MenuAction } from './contract'
 import type { DocumentData, Entry } from './workspace'
 import './style.css'
@@ -38,8 +45,9 @@ function Tree({ entries, expanded, selected, activeDocument, onSelect }: {
         <button className="tree-entry" aria-label={entry.name} aria-expanded={entry.kind === 'folder' ? open : undefined}
           aria-current={entry.path === activeDocument ? 'page' : undefined}
           data-selected={entry.path === selected} onClick={() => onSelect(entry)}>
-          <span aria-hidden="true">{entry.kind === 'folder' ? open ? '▾' : '▸' : '·'}</span>
-          {entry.name}
+          <span className="tree-chevron" aria-hidden="true">{entry.kind === 'folder' ? open ? <ChevronDown /> : <ChevronRight /> : null}</span>
+          {entry.kind === 'folder' ? open ? <FolderOpen /> : <Folder /> : <FileText />}
+          <span className="tree-name">{entry.name}</span>
         </button>
         {entry.children && open && <Tree entries={entry.children} expanded={expanded}
           selected={selected} activeDocument={activeDocument} onSelect={onSelect} />}
@@ -108,6 +116,40 @@ function EditForm({ form, folders, onSubmit, onCancel }: {
   </dialog>
 }
 
+function QuickOpen({ entries, onOpen, onClose }: {
+  entries: Entry[]
+  onOpen: (entry: Entry) => void
+  onClose: () => void
+}) {
+  const view = useRef<HTMLDialogElement>(null)
+  const [query, setQuery] = useState('')
+  useEffect(() => {
+    const dialog = view.current
+    dialog?.showModal()
+    return () => { dialog?.close() }
+  }, [])
+  const results = entries.filter((entry) => entry.kind === 'file' &&
+    entry.path.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase())).slice(0, 40)
+  return <dialog ref={view} aria-label="Find a file" className="quick-open"
+    onCancel={(event) => { event.preventDefault(); onClose() }}>
+    <form onSubmit={(event) => {
+      event.preventDefault()
+      if (results[0]) onOpen(results[0])
+    }}>
+      <label><Search /><input autoFocus aria-label="File name or path" placeholder="Find a file by name or path"
+        value={query} onChange={(event) => setQuery(event.target.value)} />
+        <button type="button" className="icon-button" aria-label="Close file finder" onClick={onClose}><X /></button>
+      </label>
+    </form>
+    <div className="quick-results">
+      {results.length === 0 && <p className="hint">No matching files.</p>}
+      {results.map((entry) => <button key={entry.path} onClick={() => onOpen(entry)}>
+        <FileText /><span><strong>{entry.name}</strong><small>{entry.path}</small></span>
+      </button>)}
+    </div>
+  </dialog>
+}
+
 function App() {
   const [workspace, setWorkspace] = useState<Snapshot | null>(null)
   const [document, setDocument] = useState<DocumentData | null>(null)
@@ -122,6 +164,10 @@ function App() {
   const [busy, setBusy] = useState(false)
   const [form, setForm] = useState<PanelForm | null>(null)
   const [note, setNote] = useState('')
+  const [appearance, setAppearance] = useState(false)
+  const [quickOpen, setQuickOpen] = useState(false)
+  const [targetHeading, setTargetHeading] = useState<string | null>(null)
+  const { settings, setSettings, dark } = useAppearance()
   const running = useRef(false)
   const refreshing = useRef(false)
   const waiting = useRef<string | null>(null)
@@ -131,7 +177,10 @@ function App() {
   const visual = useRef<VisualDraft>(null)
   const active = workspace?.active
   const files = workspace?.entries ?? []
-  const selectedEntry = flatten(files).find((entry) => entry.path === selected)
+  const allEntries = useMemo(() => flatten(workspace?.entries ?? []), [workspace?.entries])
+  const selectedEntry = allEntries.find((entry) => entry.path === selected)
+  const headings = useMemo(() => outline(source), [source])
+  const scope = active && document ? { token: active.token, path: document.path, project: Boolean(active.projectId) } : undefined
   const dirty = Boolean(document && (document.source !== source || visualPending))
 
   function setOpenFile(value: DocumentData | null, position = 0, resetMode = true) {
@@ -232,7 +281,7 @@ function App() {
     setVisualPending(value)
   }
 
-  async function openEntry(entry: Entry) {
+  async function openEntry(entry: Entry, heading?: string) {
     if (!active) return
     if (entry.kind === 'folder') {
       const next = expanded.includes(entry.path) ? expanded.filter((path) => path !== entry.path) : [...expanded, entry.path]
@@ -241,12 +290,43 @@ function App() {
       setExpanded(next)
       return
     }
-    if (document?.path === entry.path || !await protectEdits()) return
+    if (document?.path === entry.path) {
+      if (heading !== undefined) jumpTo(heading)
+      return
+    }
+    if (!await protectEdits()) return
     const next = await desktop.call('read', active.token, entry.path)
     if (!next) throw new Error('This document is no longer available.')
     await persistSession(next.path, expanded, 0)
     setSelected(entry.path)
     setOpenFile(next)
+    if (heading !== undefined) setTargetHeading(heading)
+  }
+
+  function jumpTo(slug: string) {
+    const heading = Array.from(pane.current?.querySelectorAll<HTMLElement>('[data-heading]') ?? [])
+      .find((element) => element.dataset.heading === slug)
+    if (heading) {
+      heading.tabIndex = -1
+      heading.scrollIntoView({ block: 'start' })
+      heading.focus({ preventScroll: true })
+    } else if (slug) setNote('This heading was not found.')
+  }
+
+  useEffect(() => {
+    if (targetHeading === null || mode !== 'read' || manager) return
+    jumpTo(targetHeading)
+    setTargetHeading(null)
+  }, [targetHeading, mode, manager, document?.path])
+
+  function followLink(target: NonNullable<ReturnType<typeof documentLink>>) {
+    if (!active) return
+    if (target.kind === 'heading') jumpTo(target.anchor)
+    else if (target.kind === 'external') void run(() => desktop.call('openExternal', target.href))
+    else if (target.kind === 'attachment') void run(() => desktop.call('openAttachment', active.token, target.path))
+    else void run(() => openEntry({
+      kind: 'file', name: target.path.split('/').at(-1) ?? target.path, path: target.path,
+    }, target.anchor))
   }
 
   async function refresh(token: string) {
@@ -296,9 +376,14 @@ function App() {
   })
 
   const keyEvent = useEffectEvent((event: KeyboardEvent) => {
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+    const key = event.key.toLowerCase()
+    if ((event.ctrlKey || event.metaKey) && key === 'k' && active?.projectId && !form && !appearance) {
       event.preventDefault()
-      if (dirty && !form) void run(async () => { await save() })
+      setQuickOpen(true)
+    }
+    if ((event.ctrlKey || event.metaKey) && key === 's') {
+      event.preventDefault()
+      if (dirty && !form && !appearance && !quickOpen) void run(async () => { await save() })
     }
   })
   const menuEvent = useEffectEvent((action: MenuAction) => {
@@ -440,24 +525,34 @@ function App() {
 
   const parent = selectedEntry?.kind === 'folder' ? selectedEntry.path : parentPath(selectedEntry?.path ?? '')
 
-  return <main className="app-shell">
-    <aside className="sidebar">
-      <div className="brand">novyk</div>
-      <div className="project-title">{active?.title ?? 'Projects'}</div>
+  const modeIcons = { read: BookOpen, visual: PencilLine, source: Code2 }
+  const readingStyle = { '--reading-size': settings.size + 'px' } as CSSProperties
+
+  return <main className="app-shell" data-sidebar={settings.sidebar} data-width={settings.width} style={readingStyle}>
+    {settings.sidebar && <aside className="sidebar">
+      <div className="brand-row">
+        <div className="brand"><span className="brand-mark"><NotebookPen /></span><span>novyk</span></div>
+        <button className="icon-button" title="Collapse sidebar" aria-label="Collapse sidebar"
+          onClick={() => setSettings({ ...settings, sidebar: false })}><PanelLeft /></button>
+      </div>
+      {active ? <button className="project-switch" aria-pressed={manager} onClick={() => setManager(!manager)}>
+        <FolderOpen /><span>{active.title}</span><ChevronDown />
+      </button> : <h2 className="sidebar-heading">Projects</h2>}
       <div className="side-actions">
-        <button disabled={busy} onClick={() => { void run(() => switchSession(() => desktop.call('openFolder'))) }}>Open folder</button>
-        <button disabled={busy} onClick={() => setForm({ kind: 'new-project' })}>Create project</button>
-        <button disabled={busy} onClick={() => { void run(() => switchSession(() => desktop.call('openFile'))) }}>Open Markdown file</button>
+        <button disabled={busy} onClick={() => { void run(() => switchSession(() => desktop.call('openFolder'))) }}><FolderOpen />Open folder</button>
+        <button disabled={busy} onClick={() => setForm({ kind: 'new-project' })}><FolderPlus />Create project</button>
+        <button disabled={busy} onClick={() => { void run(() => switchSession(() => desktop.call('openFile'))) }}><FileText />Open Markdown file</button>
         {active && <button disabled={busy} onClick={() => { void run(() => switchSession(() => desktop.call('closeProject'))) }}>
-          {active.projectId ? 'Close project' : 'Close file'}
+          <X />{active.projectId ? 'Close project' : 'Close file'}
         </button>}
       </div>
-      {active?.projectId && <>
+      {active?.projectId && <div className="sidebar-tree">
+        <button className="quick-link" onClick={() => setQuickOpen(true)}><Search />Find a file<kbd>Ctrl K</kbd></button>
         <div className="tree-toolbar">
           <span>Files</span>
-          <button disabled={busy} onClick={() => { void refresh(active.token) }}>Refresh</button>
-          <button disabled={busy} onClick={() => setForm({ kind: 'new-entry', entryKind: 'file', parent })}>New file</button>
-          <button disabled={busy} onClick={() => setForm({ kind: 'new-entry', entryKind: 'folder', parent })}>New folder</button>
+          <button className="icon-button" title="Refresh files" aria-label="Refresh files" disabled={busy} onClick={() => { void refresh(active.token) }}><RefreshCw /></button>
+          <button className="icon-button" title="New file" aria-label="New file" disabled={busy} onClick={() => setForm({ kind: 'new-entry', entryKind: 'file', parent })}><FilePlus2 /></button>
+          <button className="icon-button" title="New folder" aria-label="New folder" disabled={busy} onClick={() => setForm({ kind: 'new-entry', entryKind: 'folder', parent })}><FolderPlus /></button>
         </div>
         {files.length ? <div inert={busy}><Tree entries={files} expanded={expanded} selected={selected}
           activeDocument={document?.path ?? null} onSelect={(entry) => { void run(() => openEntry(entry)) }} /></div>
@@ -466,21 +561,39 @@ function App() {
           <button disabled={busy} onClick={() => setForm({ kind: 'move-entry', entry: selectedEntry })}>Move / rename</button>
           <button disabled={busy} onClick={() => { void run(removeEntry) }}>Delete</button>
         </div>}
-      </>}
-    </aside>
+      </div>}
+      <div className="sidebar-bottom">
+        <button onClick={() => setAppearance(true)}><Settings2 />Appearance</button>
+      </div>
+    </aside>}
     <div className="work-area">
       <header className="toolbar">
-        {active && <button disabled={busy} aria-pressed={manager} onClick={() => setManager(!manager)}>Projects</button>}
-        <div className="document-path">{document?.path}</div>
-        {document && <>
-          <nav aria-label="Document mode">
-            {(Object.keys(modes) as Mode[]).map((value) =>
-              <button key={value} aria-pressed={mode === value} disabled={busy} onClick={() => selectMode(value)}>{modes[value]}</button>,
-            )}
+        {!settings.sidebar && <button className="icon-button" aria-label="Expand sidebar" title="Expand sidebar"
+          onClick={() => setSettings({ ...settings, sidebar: true })}><PanelLeft /></button>}
+        <div className="breadcrumb" aria-label="Document path">
+          {active && <button className="breadcrumb-project" disabled={busy}
+            onClick={() => setManager(!manager)}>{active.title}</button>}
+          {document?.path.split('/').map((part, index, parts) => <span key={index} className={index === parts.length - 1 ? 'current' : ''}>
+            <ChevronRight aria-hidden="true" />{part}
+          </span>)}
+          {!active && <span className="current">Projects</span>}
+        </div>
+        {document && !manager && <>
+          <nav className="mode-tabs" aria-label="Document mode">
+            {(Object.keys(modes) as Mode[]).map((value) => {
+              const Icon = modeIcons[value]
+              return <button key={value} aria-pressed={mode === value} disabled={busy}
+                onClick={() => selectMode(value)}><Icon aria-hidden="true" />{modes[value]}</button>
+            })}
           </nav>
-          <span role="status">{dirty ? 'Unsaved changes' : 'Saved'}</span>
-          <button className="apply" disabled={!dirty || busy} onClick={() => { void run(async () => { await save() }) }}>Save</button>
+          <span className="save-status" role="status">{dirty ? <span className="unsaved-dot" /> : <Check aria-hidden="true" />}
+            <span>{dirty ? 'Unsaved changes' : 'Saved'}</span></span>
+          <button className="apply save-button" disabled={!dirty || busy} onClick={() => { void run(async () => { await save() }) }}><Save aria-hidden="true" />Save</button>
+          {mode === 'read' && headings.length > 0 && <button className="icon-button" aria-label="Toggle outline"
+            aria-pressed={settings.outline} title="Toggle outline"
+            onClick={() => setSettings({ ...settings, outline: !settings.outline })}><ListTree /></button>}
         </>}
+        {!settings.sidebar && <button className="icon-button" aria-label="Appearance" title="Appearance" onClick={() => setAppearance(true)}><Settings2 /></button>}
       </header>
       {error && <p className="feedback" role="alert">{error}</p>}
       {note && <p className="feedback">{note}</p>}
@@ -502,21 +615,49 @@ function App() {
         </div>
       </div>}
       {(!active || manager) && <div className="welcome">
-        <h1>{active ? 'Manage projects' : 'Open your knowledge base'}</h1>
+        <div className="welcome-mark"><FolderOpen aria-hidden="true" /></div>
+        <h1>{active ? 'Manage projects' : 'Your knowledge base'}</h1>
+        {!active && <p className="welcome-copy">Open a folder to read and edit its Markdown files, or pick up a recent project below.</p>}
+        {!active && <div className="welcome-actions">
+          <button className="apply" disabled={busy} onClick={() => { void run(() => switchSession(() => desktop.call('openFolder'))) }}><FolderOpen />Open folder</button>
+          <button disabled={busy} onClick={() => setForm({ kind: 'new-project' })}><FolderPlus />Create project</button>
+        </div>}
+        <h2>Recent projects</h2>
         {projects()}
       </div>}
-      {active && !document && !manager && <div className="welcome"><h1>{active.title}</h1>
-        <p>Open a Markdown file from the sidebar or create a new one.</p></div>}
-      {document && <section ref={pane} className="document" aria-label="Document" inert={busy || manager} hidden={manager}>
-        {mode === 'read' && <Reader source={source} />}
-        {mode === 'source' && <SourceEditor key={document.path} source={source} onChange={updateSource} />}
-        {mode === 'visual' && <VisualEditor key={document.path + ':' + document.revision} source={source} draftRef={visual}
-          onPending={setPending} onError={setError}
-          onApply={(value) => { setError(''); updateSource(value); setPending(false); setMode('read') }} />}
-      </section>}
+      {active && !document && !manager && <div className="welcome">
+        <div className="welcome-mark"><BookOpen aria-hidden="true" /></div>
+        <h1>{active.title}</h1>
+        <p className="welcome-copy">Open a Markdown file from the sidebar or create a new one.</p>
+        {active.projectId && <div className="welcome-actions">
+          <button className="apply" onClick={() => setQuickOpen(true)}><Search />Find a file</button>
+          <button onClick={() => setForm({ kind: 'new-entry', entryKind: 'file', parent })}><FilePlus2 />New file</button>
+        </div>}
+      </div>}
+      {document && <div className="document-shell" hidden={manager}>
+        <section ref={pane} className="document" aria-label="Document" inert={busy || manager}>
+          <div className="document-inner">
+            {mode === 'read' && <Reader source={source} scope={scope} onLink={followLink} />}
+            {mode === 'source' && <SourceEditor key={document.path} source={source} onChange={updateSource} dark={dark} />}
+            {mode === 'visual' && <VisualEditor key={document.path + ':' + document.revision} source={source} scope={scope} draftRef={visual}
+              onPending={setPending} onError={setError} />}
+          </div>
+        </section>
+        {mode === 'read' && settings.outline && headings.length > 0 && <aside className="outline" aria-label="Document outline">
+          <h2><ListTree />On this page</h2>
+          {headings.map((heading) => <button key={heading.offset} data-depth={heading.depth}
+            onClick={() => jumpTo(heading.slug)}>{heading.title || 'Untitled heading'}</button>)}
+        </aside>}
+      </div>}
     </div>
-    {form && <EditForm form={form} folders={flatten(files).filter((entry) => entry.kind === 'folder')}
+    {form && <EditForm form={form} folders={allEntries.filter((entry) => entry.kind === 'folder')}
       onSubmit={submitForm} onCancel={() => setForm(null)} />}
+    {appearance && <AppearanceDialog settings={settings} onChange={setSettings} onClose={() => setAppearance(false)} />}
+    {quickOpen && <QuickOpen entries={allEntries} onClose={() => setQuickOpen(false)} onOpen={(entry) => {
+      setQuickOpen(false)
+      setManager(false)
+      void run(() => openEntry(entry))
+    }} />}
   </main>
 }
 

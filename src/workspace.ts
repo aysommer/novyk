@@ -447,6 +447,13 @@ export class Workspaces {
     await writeFile(selected, source, { flag: 'wx', encoding: 'utf8' })
   }
 
+  async attachment(token: string, relative: string) {
+    if (!relative) throw new Error('Select a local attachment.')
+    const file = await this.workspacePath(token, relative)
+    if (!(await lstat(file)).isFile()) throw new Error('The local attachment is unavailable.')
+    return file
+  }
+
   async createEntry(token: string, parent: string, name: string, kind: 'folder' | 'file') {
     validateName(name)
     if (kind === 'file' && !isMarkdown(name)) throw new Error('Use a .md or .markdown extension.')

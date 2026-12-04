@@ -1,5 +1,5 @@
 import { dialog, shell, type BrowserWindow } from 'electron'
-import { readdir } from 'node:fs/promises'
+import { open, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { hasCode, type Workspaces } from './workspace'
 
@@ -10,6 +10,11 @@ const nullableString = (value: unknown): value is string | null => value === nul
 const scroll = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
 const entryKind = (value: unknown): value is 'folder' | 'file' => value === 'folder' || value === 'file'
+const imageTypes = new Map([
+  ['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'],
+  ['.webp', 'image/webp'], ['.avif', 'image/avif'], ['.bmp', 'image/bmp'],
+])
+const attachments = new Set([...imageTypes.keys(), '.pdf', '.txt', '.csv', '.mp3', '.mp4', '.ogg', '.wav', '.webm'])
 type Validator<T> = (value: unknown) => value is T
 
 function command<Args extends unknown[], Result>(
@@ -97,6 +102,32 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
       workspaces.saveSession(token, { document, expanded, scroll: position }),
     ),
     read: command([string, string], (token, relative) => workspaces.currentDocument(token, relative)),
+    image: command([string, string], async (token, relative) => {
+      const mime = imageTypes.get(path.extname(relative).toLowerCase())
+      if (!mime) return null
+      const handle = await open(await workspaces.attachment(token, relative), 'r')
+      try {
+        const stats = await handle.stat()
+        if (!stats.isFile() || stats.size > 12 * 1024 * 1024) return null
+        const bytes = Buffer.alloc(stats.size)
+        const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0)
+        return 'data:' + mime + ';base64,' + bytes.subarray(0, bytesRead).toString('base64')
+      } finally {
+        await handle.close()
+      }
+    }),
+    openAttachment: command([string, string], async (token, relative) => {
+      if (!attachments.has(path.extname(relative).toLowerCase())) {
+        throw new Error('This attachment type cannot be opened from novyk.')
+      }
+      const reason = await shell.openPath(await workspaces.attachment(token, relative))
+      if (reason) throw new Error(reason)
+    }),
+    openExternal: command([string], async (href) => {
+      const url = new URL(href)
+      if (!['http:', 'https:', 'mailto:'].includes(url.protocol)) throw new Error('This link type is unavailable.')
+      await shell.openExternal(url.href)
+    }),
     save: command([string, string, string, string], (token, relative, revision, source) =>
       workspaces.saveDocument(token, relative, revision, source),
     ),
