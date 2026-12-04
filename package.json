@@ -24,7 +24,7 @@
     "build": "vite build && node scripts/build-electron.mjs",
     "start": "electron .",
     "typecheck": "tsc",
-    "test": "node --test --test-isolation=none scripts/markdown.test.mjs",
+    "test": "node --test --test-isolation=none scripts/*.test.mjs",
     "test:electron": "electron . --prototype-smoke",
     "test:model": "node scripts/model-check.mjs",
     "package:win": "npm run build && electron-builder --win nsis --x64"

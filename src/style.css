@@ -2,34 +2,71 @@
   font-family: system-ui, sans-serif;
   color: #242821;
   background: #f7f6f2;
+  --surface: #fff;
+  --border: #dedfd6;
+  --muted: #565d54;
+  --accent: #283c34;
 }
+* { box-sizing: border-box; }
 body { margin: 0; }
-main { max-width: 760px; margin: auto; padding: 28px 32px; }
-header { display: flex; align-items: center; justify-content: space-between; gap: 20px; }
-header h1 { font-size: 23px; }
-nav, .tools { display: flex; gap: 8px; }
+.app-shell { display: grid; grid-template-columns: minmax(205px, 250px) minmax(0, 1fr); height: 100vh; }
+.sidebar { padding: 18px 14px; border-right: 1px solid var(--border); overflow-y: auto; }
+.brand { font-weight: 750; padding: 0 7px; color: var(--accent); margin-bottom: 16px; }
+.project-title { padding: 0 7px; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.side-actions { display: grid; gap: 5px; margin: 12px 0 16px; }
+.side-actions button { text-align: left; }
+button, input, select { font: inherit; }
 button {
-  background: white;
+  background: var(--surface);
   color: inherit;
-  padding: 8px 12px;
-  border: 1px solid #c8c9c0;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
   border-radius: 6px;
   cursor: pointer;
 }
-button[aria-pressed="true"], .apply { background: #283c34; color: white; }
-button:focus-visible { outline: 2px solid #47755c; outline-offset: 3px; }
-section {
-  margin-top: 20px;
-  padding: 26px;
-  background: white;
-  border: 1px solid #dcded5;
-  border-radius: 8px;
-  line-height: 1.65;
+button:disabled { opacity: .48; cursor: default; }
+button[aria-pressed="true"], .apply { background: var(--accent); border-color: var(--accent); color: white; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid #47755c; outline-offset: 3px; }
+nav, .tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.tree-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 7px; font-size: 13px; }
+.tree-toolbar span { font-weight: 650; margin-right: auto; }
+.tree { list-style: none; padding: 0; margin: 0; }
+.tree .tree { padding-left: 13px; }
+.tree-entry {
+  display: flex; gap: 7px; width: 100%; text-align: left; background: transparent;
+  border: 0; overflow-wrap: anywhere; align-items: baseline;
 }
-section h1 { line-height: 1.2; margin-top: 0; }
+.tree-entry:hover, .tree-entry[data-selected="true"] { background: #e8ebe1; }
+.tree-entry[aria-current="page"] { color: #203d2c; font-weight: 650; }
+.tree-entry span { flex: 0 0 11px; }
+.file-actions { margin-top: 12px; font-size: 13px; }
+.work-area { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--surface); }
+.toolbar {
+  padding: 12px 18px; border-bottom: 1px solid var(--border); display: flex; flex-wrap: wrap;
+  align-items: center; gap: 10px; min-height: 58px; font-size: 13px;
+}
+.document-path { flex: 1 1 130px; overflow-wrap: anywhere; color: var(--muted); }
+[role="status"] { color: var(--muted); }
+.welcome, .document { padding: 26px max(26px, calc((100% - 760px) / 2)); overflow: auto; min-height: 0; }
+.welcome h1 { font-size: 25px; margin: 0 0 18px; }
+.document { flex: 1; line-height: 1.65; }
+.document h1 { line-height: 1.2; margin-top: 0; }
 table { border-collapse: collapse; }
 td, th { border: 1px solid #dcded5; padding: 3px 12px; }
 blockquote { border-left: 3px solid #c1ccbf; padding-left: 14px; margin-left: 0; }
-.hint { color: #53594e; margin-top: 0; }
+.hint, .path { color: var(--muted); }
+.path { overflow-wrap: anywhere; font-size: 13px; }
 .tiptap { border: 1px solid #c8c9c0; padding: 0 12px; margin: 12px 0; border-radius: 6px; }
-[role="alert"] { color: #8f230e; }
+.feedback { color: #733517; background: #fff8eb; padding: 10px 14px; margin: 8px 18px 0; border-radius: 6px; }
+.feedback .tools { margin-top: 7px; }
+.projects { display: grid; gap: 9px; }
+.project-card { display: grid; gap: 9px; padding: 12px; border: 1px solid var(--border); border-radius: 8px; }
+.setting { display: flex; align-items: center; gap: 6px; margin: 12px 0; }
+dialog { border: 1px solid var(--border); border-radius: 10px; width: min(440px, 90vw); padding: 20px; }
+dialog::backdrop { background: #2228; }
+dialog h2 { font-size: 20px; margin: 0; }
+dialog form, dialog label { display: grid; gap: 8px; }
+dialog form { gap: 14px; }
+dialog input, dialog select { border: 1px solid var(--border); border-radius: 6px; padding: 7px; }
+dialog p { margin: 0; font-size: 14px; color: var(--muted); }
+dialog p[role="alert"] { color: #8f230e; }
