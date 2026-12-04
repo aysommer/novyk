@@ -1,0 +1,48 @@
+{
+  "dependencies": {
+    "@codemirror/lang-markdown": "6.5.3",
+    "@tiptap/markdown": "3.35.1",
+    "@tiptap/react": "3.35.1",
+    "@tiptap/starter-kit": "3.35.1",
+    "@uiw/react-codemirror": "4.25.14",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "10.1.0",
+    "remark-frontmatter": "5.0.0",
+    "remark-gfm": "4.0.1",
+    "remark-parse": "11.0.0",
+    "unified": "11.0.5"
+  },
+  "name": "novyk",
+  "version": "0.1.0",
+  "private": true,
+  "main": "dist/main.cjs",
+  "description": "Local Markdown knowledge base prototype",
+  "author": "aysommer",
+  "license": "MIT",
+  "scripts": {
+    "build": "vite build && node scripts/build-electron.mjs",
+    "start": "electron .",
+    "typecheck": "tsc",
+    "test": "node --test --test-isolation=none scripts/markdown.test.mjs",
+    "test:electron": "electron . --prototype-smoke",
+    "test:model": "node scripts/model-check.mjs",
+    "package:win": "npm run build && electron-builder --win nsis --x64"
+  },
+  "devDependencies": {
+    "@huggingface/transformers": "4.3.2",
+    "@types/node": "26.6.11",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.3.0",
+    "@vitejs/plugin-react": "6.3.1",
+    "electron": "41.10.7",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vite": "8.4.1"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  }
+}

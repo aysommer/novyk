@@ -1,0 +1,12 @@
+appId: com.aysommer.novyk
+productName: novyk
+directories:
+  output: release
+files:
+  - dist/**
+  - fixtures/prototype.md
+  - '!node_modules/**'
+win:
+  target:
+    - nsis
+  signAndEditExecutable: false
