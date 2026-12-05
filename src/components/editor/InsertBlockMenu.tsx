@@ -1,3 +1,5 @@
+import { Input } from '../../controls/input'
+import { Button } from '../../controls/button'
 import { useState } from 'react'
 import { Braces, Heading, Image as ImageIcon, List, ListChecks, ListOrdered, Minus, Quote, Table2, Type } from 'lucide-react'
 
@@ -37,15 +39,15 @@ export function InsertBlockMenu({ add, onClose, onError }: InsertBlockMenuProps)
         const label = altText.replace(/[\\[\]]/g, '\\$&')
         add('![' + label + '](<' + path + '>)')
       }}>
-        <input autoFocus aria-label="Image path" placeholder="attachments/image.png" required value={imagePath} onChange={(event) => setImagePath(event.target.value)} />
-        <input aria-label="Image description" placeholder="Image description" value={altText} onChange={(event) => setAltText(event.target.value)} />
-        <button className="apply">Insert image</button>
-        <button type="button" onClick={() => setImage(false)}>Back</button>
+        <Input autoFocus aria-label="Image path" placeholder="attachments/image.png" required value={imagePath} onChange={(event) => setImagePath(event.target.value)} />
+        <Input aria-label="Image description" placeholder="Image description" value={altText} onChange={(event) => setAltText(event.target.value)} />
+        <Button variant="primary" type="submit">Insert image</Button>
+        <Button type="button" onClick={() => setImage(false)}>Back</Button>
       </form> : <div className="slash-grid" role="group" aria-label="Insert a block">{blockChoices.map(({ title, icon: Icon, markdown }) =>
-        <button key={title} autoFocus={title === 'Text'} onClick={() => {
+        <Button key={title} autoFocus={title === 'Text'} onClick={() => {
           if (markdown) add(markdown)
           else { setImagePath(''); setAltText(''); setImage(true) }
-        }}><Icon />{title}</button>)}</div>}
-      <button className="text-button" onClick={onClose}>Close menu</button>
+        }}><Icon />{title}</Button>)}</div>}
+      <Button variant="quiet" onClick={onClose}>Close menu</Button>
     </div>
 }

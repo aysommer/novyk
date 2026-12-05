@@ -11,17 +11,18 @@ export interface DropdownOption<Value extends string | number> {
 interface DropdownProps<Value extends string | number> {
   id?: string
   label: string
-  value: Value
+  value?: Value
+  defaultValue?: Value
   options: readonly DropdownOption<Value>[]
   disabled?: boolean
   onChange: (value: Value) => void
 }
 
 /** Renders a styled Base UI select and preserves the supplied value type. */
-export function Dropdown<Value extends string | number>({ id, label, value, options, disabled, onChange }: DropdownProps<Value>) {
-  return <Select.Root items={options} value={value} disabled={disabled}
+export function Dropdown<Value extends string | number>({ id, label, value, defaultValue, options, disabled, onChange }: DropdownProps<Value>) {
+  return <Select.Root items={options} value={value} defaultValue={defaultValue} disabled={disabled}
     onValueChange={(next) => { if (next !== null) onChange(next) }}>
-    <Select.Trigger id={id} aria-label={label} className="select-trigger">
+    <Select.Trigger id={id} aria-label={label} className="control-button select-trigger">
       <Select.Value /><Select.Icon><ChevronDown /></Select.Icon>
     </Select.Trigger>
     <Select.Portal>

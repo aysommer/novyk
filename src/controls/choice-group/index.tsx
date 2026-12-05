@@ -22,6 +22,6 @@ interface ChoiceGroupProps<Value extends string> {
 export function ChoiceGroup<Value extends string>({ label, className, value, items, disabled, onChange }: ChoiceGroupProps<Value>) {
   return <ToggleGroup aria-label={label} className={className} value={[value]} disabled={disabled}
     onValueChange={(selected) => { if (selected[0]) onChange(selected[0]) }}>
-    {items.map((item) => <Toggle key={item.value} value={item.value}>{item.content}</Toggle>)}
+    {items.map((item) => <Toggle className="control-button" key={item.value} value={item.value}>{item.content}</Toggle>)}
   </ToggleGroup>
 }

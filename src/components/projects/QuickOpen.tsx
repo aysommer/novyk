@@ -1,9 +1,11 @@
+import { Input } from '../../controls/input'
+import { Button } from '../../controls/button'
 import { useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { FileText, Search, X } from 'lucide-react'
 import { ListNavigation } from '../../shared/ListNavigation'
 import type { Entry } from '../../workspace'
-import { Modal } from '../ui/Modal'
+import { Modal } from '../../controls/dialog'
 
 const rowHeight = 47
 
@@ -47,7 +49,7 @@ export function QuickOpen({ entries, onOpen, onClose }: QuickOpenProps) {
       event.preventDefault()
       if (results[active]) onOpen(results[active])
     }}>
-      <label><Search /><input ref={input} role="combobox" aria-expanded="true" aria-controls={id}
+      <label><Search /><Input ref={input} role="combobox" aria-expanded="true" aria-controls={id}
         aria-activedescendant={active >= 0 ? id + '-' + active : undefined}
         aria-autocomplete="list" aria-label="File name or path" placeholder="Find a file by name or path"
         value={query} onKeyDown={navigate} onChange={(event) => {
@@ -55,7 +57,7 @@ export function QuickOpen({ entries, onOpen, onClose }: QuickOpenProps) {
           setIndex(0)
           if (viewport) viewport.scrollTop = 0
         }} />
-        <button type="button" className="icon-button" aria-label="Close file finder" onClick={onClose}><X /></button>
+        <Button type="button" variant="icon" aria-label="Close file finder" onClick={onClose}><X /></Button>
       </label>
     </form>
     {results.length === 0 && <p className="hint">No matching files.</p>}
@@ -63,11 +65,11 @@ export function QuickOpen({ entries, onOpen, onClose }: QuickOpenProps) {
       <div role="presentation" style={{ height: virtual.getTotalSize(), position: 'relative' }}>
         {virtual.getVirtualItems().map((item) => {
           const entry = results[item.index]
-          return <button key={item.key} id={id + '-' + item.index} role="option" tabIndex={-1}
+          return <Button key={item.key} id={id + '-' + item.index} role="option" tabIndex={-1}
             aria-selected={item.index === active} className="virtual-row" onClick={() => onOpen(entry)}
             style={{ height: rowHeight, top: item.start }}>
             <FileText /><span><strong>{entry.name}</strong><small>{entry.path}</small></span>
-          </button>
+          </Button>
         })}
       </div>
     </div>

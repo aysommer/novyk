@@ -1,3 +1,4 @@
+import { Button } from '../../controls/button'
 import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { ChevronDown, ChevronRight, FileText, Folder, FolderOpen } from 'lucide-react'
@@ -81,7 +82,7 @@ export function FileTree({ token, entries, expanded, selected, activeDocument, o
       {virtual.getVirtualItems().map((item) => {
         const { entry, depth } = rows[item.index]
         const open = openFolders.has(entry.path)
-        return <button key={item.key} id={id + '-' + item.index} role="treeitem" tabIndex={-1}
+        return <Button key={item.key} id={id + '-' + item.index} role="treeitem" tabIndex={-1}
           className="tree-entry virtual-row" aria-label={entry.name} aria-level={depth + 1}
           aria-expanded={entry.kind === 'folder' ? open : undefined} aria-selected={entry.path === selected}
           aria-current={entry.path === activeDocument ? 'page' : undefined}
@@ -95,7 +96,7 @@ export function FileTree({ token, entries, expanded, selected, activeDocument, o
           <span className="tree-chevron" aria-hidden="true">{entry.kind === 'folder' ? open ? <ChevronDown /> : <ChevronRight /> : null}</span>
           {entry.kind === 'folder' ? open ? <FolderOpen /> : <Folder /> : <FileText />}
           <span className="tree-name">{entry.name}</span>
-        </button>
+        </Button>
       })}
     </div>
   </div>

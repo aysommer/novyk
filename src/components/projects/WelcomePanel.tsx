@@ -1,3 +1,4 @@
+import { Button } from '../../controls/button'
 import { BookOpen, FilePlus2, Search } from 'lucide-react'
 import { useApp, type PanelForm } from '../../state/app-store'
 import { workspaceController } from '../../state/workspace-controller'
@@ -22,9 +23,9 @@ export function WelcomePanel({ onForm, onQuickOpen }: WelcomePanelProps) {
     <div className="projects-header">
       <h1>Projects</h1>
       <div className="welcome-actions">
-        <button disabled={busy} onClick={() => onForm({ kind: 'new-project' })}>Create project</button>
-        <button className="apply" disabled={busy}
-          onClick={() => { void workspaceController.workspaceAction('openFolder') }}>Open folder</button>
+        <Button disabled={busy} onClick={() => onForm({ kind: 'new-project' })}>Create project</Button>
+        <Button variant="primary" disabled={busy}
+          onClick={() => { void workspaceController.workspaceAction('openFolder') }}>Open folder</Button>
       </div>
     </div>
     <p className="welcome-copy">Your local folders and recently opened workspaces.</p>
@@ -40,8 +41,8 @@ export function WelcomePanel({ onForm, onQuickOpen }: WelcomePanelProps) {
     <h1>{active.title}</h1>
     <p className="welcome-copy">Open a Markdown file from the sidebar or create a new one.</p>
     {active.projectId && <div className="welcome-actions">
-      <button className="apply" onClick={onQuickOpen}><Search />Find a file</button>
-      <button onClick={() => onForm({ kind: 'new-entry', entryKind: 'file', parent })}><FilePlus2 />New file</button>
+      <Button variant="primary" onClick={onQuickOpen}><Search />Find a file</Button>
+      <Button onClick={() => onForm({ kind: 'new-entry', entryKind: 'file', parent })}><FilePlus2 />New file</Button>
     </div>}
   </div>
 }

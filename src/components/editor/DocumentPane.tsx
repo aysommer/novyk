@@ -1,3 +1,4 @@
+import { Button } from '../../controls/button'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import { ListTree } from 'lucide-react'
 import { appStore, useApp } from '../../state/app-store'
@@ -72,8 +73,8 @@ export function DocumentPane({ dark }: DocumentPaneProps) {
     </section>
     {showOutline && headings.length > 0 && <aside className="outline" aria-label="Document outline">
       <h2><ListTree />On this page</h2>
-      {headings.map((heading) => <button key={heading.offset} data-depth={heading.depth}
-        onClick={() => appStore.setState({ targetHeading: heading.slug })}>{heading.title || 'Untitled heading'}</button>)}
+      {headings.map((heading) => <Button key={heading.offset} data-depth={heading.depth}
+        onClick={() => appStore.setState({ targetHeading: heading.slug })}>{heading.title || 'Untitled heading'}</Button>)}
     </aside>}
   </div>
 }

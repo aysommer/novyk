@@ -248,6 +248,18 @@ async function openWindow() {
             document.querySelector('.virtual-tree')?.scrollTop > 20000)
           await waitFor('first project document restored', () =>
             document.querySelector('section')?.textContent.includes('Updated paragraph.'))
+
+          document.querySelector('.workspace-rail [aria-label="Projects"]').click()
+          await waitFor('project actions', () => button('Actions for Second workspace')).then((actions) => actions.click())
+          const rename = await waitFor('rename menu item', () =>
+            [...document.querySelectorAll('[role=menuitem]')].find((item) => item.textContent === 'Rename label'))
+          rename.click()
+          const field = await waitFor('project name input', () => document.querySelector('[role=dialog] input.control-input'))
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, 'Review workspace')
+          field.dispatchEvent(new Event('input', { bubbles: true }))
+          button('Continue').click()
+          await waitFor('renamed project card', () =>
+            [...document.querySelectorAll('article.control-card strong')].some((item) => item.textContent === 'Review workspace'))
         })()
       `)
       const expected = (await readFile(smokeFixture, 'utf8'))

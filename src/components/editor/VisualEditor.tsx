@@ -1,3 +1,4 @@
+import { Button } from '../../controls/button'
 import { useEffect, useEffectEvent, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react'
 import { Pencil, Plus, Redo2, Undo2 } from 'lucide-react'
 import { Reader } from './Reader'
@@ -100,9 +101,9 @@ export function VisualEditor({ source, scope, onError, onPending, draftRef }: {
     }
   }}>
     <div className="visual-controls">
-      <button aria-label="Add block" onClick={() => setAfter(editing ?? blocks.length - 1)}><Plus /> Add block <kbd>/</kbd></button>
-      <button aria-label="Undo block change" title="Undo block change" disabled={!history.before.length || changed} onClick={() => historyStep(true)}><Undo2 /></button>
-      <button aria-label="Redo block change" title="Redo block change" disabled={!history.after.length || changed} onClick={() => historyStep(false)}><Redo2 /></button>
+      <Button aria-label="Add block" onClick={() => setAfter(editing ?? blocks.length - 1)}><Plus /> Add block <kbd>/</kbd></Button>
+      <Button aria-label="Undo block change" title="Undo block change" disabled={!history.before.length || changed} onClick={() => historyStep(true)}><Undo2 /></Button>
+      <Button aria-label="Redo block change" title="Redo block change" disabled={!history.after.length || changed} onClick={() => historyStep(false)}><Redo2 /></Button>
     </div>
     {after === -1 && <InsertBlockMenu add={add} onClose={() => setAfter(null)} onError={onError} />}
     {blocks.map((block) => <div key={block.index + ':' + block.text} className="visual-group">
@@ -115,14 +116,14 @@ export function VisualEditor({ source, scope, onError, onPending, draftRef }: {
           setAfter(null)
         })} /> :
         block.editable ? <div className="visual-block">
-          <button className="edit-block" title={`Edit ${blockNames[block.type] ?? 'block'}`}
+          <Button className="edit-block" title={`Edit ${blockNames[block.type] ?? 'block'}`}
             aria-label={`Edit ${blockNames[block.type] ?? 'block'} ${block.index + 1}`}
-            onClick={() => switchBlock(block.index)}><Pencil /></button>
+            onClick={() => switchBlock(block.index)}><Pencil /></Button>
           <div className="block-preview" onDoubleClick={() => switchBlock(block.index)}>
             <Reader source={block.text} scope={scope} preview />
           </div>
-          <button className="insert-after" aria-label={`Insert after block ${block.index + 1}`}
-            title="Insert after this block" onClick={() => { setAfter(block.index) }}><Plus /></button>
+          <Button className="insert-after" aria-label={`Insert after block ${block.index + 1}`}
+            title="Insert after this block" onClick={() => { setAfter(block.index) }}><Plus /></Button>
         </div> :
         <details className="visual-fallback"><summary>{blockNames[block.type] ?? 'Source-only block'}</summary>
           <pre>{block.text}</pre>

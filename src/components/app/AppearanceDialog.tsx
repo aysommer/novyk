@@ -1,9 +1,10 @@
+import { Button } from '../../controls/button'
 import { Laptop, Moon, Sun, X } from 'lucide-react'
 import { appStore, useApp } from '../../state/app-store'
 import { sizes, widths, type Appearance } from '../../state/appearance'
-import { ChoiceGroup } from '../ui/ChoiceGroup'
-import { Dropdown } from '../ui/Dropdown'
-import { Modal } from '../ui/Modal'
+import { ChoiceGroup } from '../../controls/choice-group'
+import { Dropdown } from '../../controls/select'
+import { Modal } from '../../controls/dialog'
 
 const themeChoices = [
   { value: 'system', content: <><Laptop />system</> },
@@ -28,7 +29,7 @@ export function AppearanceDialog({ onClose }: AppearanceDialogProps) {
   return <Modal label="Settings" className="settings-dialog" onClose={onClose}>
     <div className="dialog-heading">
       <h2>Settings</h2>
-      <button className="icon-button" aria-label="Close settings" onClick={onClose}><X /></button>
+      <Button variant="icon" aria-label="Close settings" onClick={onClose}><X /></Button>
     </div>
     <div className="settings-row">
       <span>Theme</span>

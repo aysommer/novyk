@@ -1,0 +1,64 @@
+/* Shared control styles use the application theme variables. */
+.control-button, .control-input, .control-checkbox { font: inherit; }
+.control-button {
+  background: var(--surface);
+  color: var(--ink);
+  padding: 7px 11px;
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  cursor: pointer;
+}
+.control-button:hover { background: var(--layer); border-color: var(--line-strong); }
+.control-button:disabled, .control-checkbox[data-disabled] { opacity: .48; cursor: default; }
+.control-button:focus-visible, .control-input:focus-visible, .control-checkbox:focus-visible {
+  outline: 2px solid var(--focus); outline-offset: 3px;
+}
+.control-button svg { width: 16px; height: 16px; flex: 0 0 16px; stroke-width: 1.7; }
+.control-button:has(> svg) { display: inline-flex; align-items: center; gap: 7px; }
+.apply, .control-button.apply:hover { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.control-button.apply:hover:not(:disabled) { filter: brightness(.92); }
+.icon-button { padding: 6px; justify-content: center; width: 32px; border-color: transparent; background: transparent; }
+.icon-button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); }
+.text-button { border: 0; background: transparent; color: var(--muted); }
+
+.control-checkbox {
+  width: 14px; height: 14px; min-height: 0; padding: 0; border-radius: 3px;
+  border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer;
+  display: inline-grid; place-items: center; vertical-align: middle;
+}
+.control-checkbox[data-checked] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.select-trigger { display: inline-flex; gap: 8px; align-items: center; }
+.select-trigger svg { width: 14px; height: 14px; }
+.select-positioner { z-index: 30; }
+.select-popup {
+  min-width: var(--anchor-width); max-width: min(460px, 85vw); max-height: min(300px, var(--available-height));
+  overflow: auto; padding: 4px; background: var(--surface); color: var(--ink);
+  border: 1px solid var(--line-strong); border-radius: 8px; box-shadow: var(--shadow);
+}
+.select-option {
+  cursor: pointer; display: flex; justify-content: space-between; align-items: center;
+  gap: 10px; padding: 5px 8px; border-radius: 5px; font-size: 13px; overflow-wrap: anywhere;
+}
+.select-option[data-highlighted] { background: var(--accent-soft); color: var(--accent); }
+
+.dialog-surface { position: fixed; z-index: 20; inset: 50% auto auto 50%; transform: translate(-50%, -50%); max-height: 90dvh; overflow: auto; border: 1px solid var(--line); background: var(--surface); color: var(--ink); box-shadow: var(--shadow); border-radius: 13px; width: min(450px, 90vw); padding: 18px; }
+.dialog-backdrop { position: fixed; z-index: 19; inset: 0; background: #17231e65; }
+.dialog-surface h2 { font-size: 18px; margin: 0; }
+.dialog-surface form, .dialog-surface label { display: grid; gap: 8px; }
+.dialog-surface form { gap: 14px; }
+.control-input { border: 1px solid var(--line-strong); border-radius: 7px; padding: 7px; color: var(--ink); background: var(--surface); min-width: 0; }
+.dialog-surface p { margin: 0; font-size: 13px; color: var(--muted); }
+.dialog-surface p[role="alert"] { color: var(--warning); }
+
+.dialog-surface, .select-popup {
+  border: 0;
+  border-radius: 21px;
+  background: var(--glass-raised);
+  backdrop-filter: blur(27px) saturate(145%);
+  box-shadow: var(--edge-light), var(--shadow);
+}
+.dialog-backdrop { backdrop-filter: blur(5px); }
+
+.select-trigger, .select-option { border-radius: 10px; }
+.control-card { background: var(--glass); border-radius: 14px; }

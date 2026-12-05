@@ -1,10 +1,11 @@
+import { Button } from '../../controls/button'
 import { BookOpen, Check, ChevronRight, Code2, ListTree, PanelLeft, PencilLine, Save, Settings2 } from 'lucide-react'
 import { useMemo } from 'react'
 import { MarkdownDocument } from '../../markdown'
 import { appStore, hasUnsavedChanges, useApp } from '../../state/app-store'
 import { workspaceController } from '../../state/workspace-controller'
 import { modes, type Mode } from '../editor/types'
-import { ChoiceGroup } from '../ui/ChoiceGroup'
+import { ChoiceGroup } from '../../controls/choice-group'
 
 const modeIcons = { read: BookOpen, visual: PencilLine, source: Code2 }
 const modeChoices = (Object.keys(modes) as Mode[]).map((value) => {
@@ -29,11 +30,11 @@ export function Toolbar({ onAppearance }: ToolbarProps) {
   if ((!active || manager) && settings.sidebar) return null
   const projectScreen = !active || manager
   return <header className={projectScreen ? "toolbar toolbar-compact" : "toolbar"}>
-    {!settings.sidebar && <button className="icon-button" aria-label="Expand sidebar" title="Expand sidebar"
-      onClick={() => appStore.setState({ settings: { ...settings, sidebar: true } })}><PanelLeft /></button>}
+    {!settings.sidebar && <Button variant="icon" aria-label="Expand sidebar" title="Expand sidebar"
+      onClick={() => appStore.setState({ settings: { ...settings, sidebar: true } })}><PanelLeft /></Button>}
     {!projectScreen && <div className="breadcrumb" aria-label="Document path">
-      {active && <button className="breadcrumb-project" disabled={busy}
-        onClick={() => appStore.setState({ manager: !manager })}>{active.title}</button>}
+      {active && <Button className="breadcrumb-project" disabled={busy}
+        onClick={() => appStore.setState({ manager: !manager })}>{active.title}</Button>}
       {path?.split('/').map((part, index, parts) => <span key={index} className={index === parts.length - 1 ? 'current' : ''}>
         <ChevronRight aria-hidden="true" />{part}
       </span>)}
@@ -43,11 +44,11 @@ export function Toolbar({ onAppearance }: ToolbarProps) {
         onChange={(value) => workspaceController.selectMode(value)} />
       <span className="save-status" role="status">{dirty ? <span className="unsaved-dot" /> : <Check aria-hidden="true" />}
         <span>{dirty ? 'Unsaved changes' : 'Saved'}</span></span>
-      <button className="apply save-button" disabled={!dirty || busy}
-        onClick={() => { void workspaceController.save() }}><Save aria-hidden="true" />Save</button>
-      {mode === 'read' && haveOutline && <button className="icon-button" aria-label="Toggle outline" aria-pressed={settings.outline}
-        title="Toggle outline" onClick={() => appStore.setState({ settings: { ...settings, outline: !settings.outline } })}><ListTree /></button>}
+      <Button variant="primary" className="save-button" disabled={!dirty || busy}
+        onClick={() => { void workspaceController.save() }}><Save aria-hidden="true" />Save</Button>
+      {mode === 'read' && haveOutline && <Button variant="icon" aria-label="Toggle outline" aria-pressed={settings.outline}
+        title="Toggle outline" onClick={() => appStore.setState({ settings: { ...settings, outline: !settings.outline } })}><ListTree /></Button>}
     </>}
-    {!settings.sidebar && <button className="icon-button" aria-label="Settings" title="Settings" onClick={onAppearance}><Settings2 /></button>}
+    {!settings.sidebar && <Button variant="icon" aria-label="Settings" title="Settings" onClick={onAppearance}><Settings2 /></Button>}
   </header>
 }

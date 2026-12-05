@@ -1,3 +1,4 @@
+import { Button } from '../../controls/button'
 import { useApp } from '../../state/app-store'
 import { workspaceController } from '../../state/workspace-controller'
 
@@ -14,13 +15,13 @@ export function Feedback() {
     {conflict && document && <div role="alert" className="feedback">
       {conflict.current ? 'This file changed on disk.' : 'This file is missing on disk.'}
       <div className="tools">
-        <button disabled={busy} onClick={() => workspaceController.reloadConflict()}>
+        <Button disabled={busy} onClick={() => workspaceController.reloadConflict()}>
           {conflict.current ? 'Reload disk version' : 'Discard draft'}
-        </button>
-        <button disabled={busy} onClick={() => { void workspaceController.saveCopy() }}>Save a copy</button>
-        {conflict.current && <button disabled={busy} onClick={() => { void workspaceController.save(conflict.current?.revision) }}>
+        </Button>
+        <Button disabled={busy} onClick={() => { void workspaceController.saveCopy() }}>Save a copy</Button>
+        {conflict.current && <Button disabled={busy} onClick={() => { void workspaceController.save(conflict.current?.revision) }}>
           Overwrite disk version
-        </button>}
+        </Button>}
       </div>
     </div>}
   </>

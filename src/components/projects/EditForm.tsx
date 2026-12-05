@@ -1,10 +1,12 @@
+import { Input } from '../../controls/input'
+import { Button } from '../../controls/button'
 import { useRef, useState, type FormEvent } from 'react'
 import type { PanelForm } from '../../state/app-store'
 import type { Entry } from '../../workspace'
 import { Navigation } from '../../shared/Navigation'
 import { DesktopErrors } from '../../shared/DesktopErrors'
-import { Dropdown } from '../ui/Dropdown'
-import { Modal } from '../ui/Modal'
+import { Dropdown } from '../../controls/select'
+import { Modal } from '../../controls/dialog'
 
 /** Data and callbacks for the create, rename, and move dialogs. */
 interface EditFormProps {
@@ -43,7 +45,7 @@ export function EditForm({ form, folders, onSubmit, onCancel }: EditFormProps) {
   return <Modal label={title} locked={submitting} initialFocus={input} onClose={onCancel}>
     <form onSubmit={submit}>
       <h2>{title}</h2>
-      <label>Name <input ref={input} value={name} onChange={(event) => setName(event.target.value)}
+      <label>Name <Input ref={input} value={name} onChange={(event) => setName(event.target.value)}
         required={form.kind !== 'new-project'} disabled={submitting} /></label>
       {form.kind === 'new-project' && <p>Leave the name empty to use an existing empty folder.</p>}
       {form.kind === 'move-entry' && <label>Destination
@@ -53,8 +55,8 @@ export function EditForm({ form, folders, onSubmit, onCancel }: EditFormProps) {
       </label>}
       {error && <p role="alert">{error}</p>}
       <div className="tools">
-        <button type="button" onClick={onCancel} disabled={submitting}>Cancel</button>
-        <button className="apply" disabled={submitting}>{form.kind === 'new-project' ? 'Choose folder' : 'Continue'}</button>
+        <Button type="button" onClick={onCancel} disabled={submitting}>Cancel</Button>
+        <Button variant="primary" type="submit" disabled={submitting}>{form.kind === 'new-project' ? 'Choose folder' : 'Continue'}</Button>
       </div>
     </form>
   </Modal>

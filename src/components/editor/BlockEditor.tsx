@@ -1,3 +1,6 @@
+import { Dropdown } from '../../controls/select'
+import { Input } from '../../controls/input'
+import { Button } from '../../controls/button'
 import { useEffect, useImperativeHandle, useState, type FormEvent, type Ref } from 'react'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -28,6 +31,8 @@ const extensions = [
 ]
 
 const headingLevels = [1, 2, 3, 4, 5, 6] as const
+const blockStyles = [{ value: 0, label: 'Paragraph' },
+  ...headingLevels.map((value) => ({ value, label: 'Heading ' + value }))]
 
 /** Reads the Markdown for an individual block editor. */
 export interface BlockDraft {
@@ -101,48 +106,46 @@ export function BlockEditor({ block, draftRef, onChange, openMenu, onError, onAp
     <strong>Source-only block</strong>
     <p>This block cannot be converted without changing its Markdown structure.</p>
     <pre>{block.text}</pre>
-    <button onClick={onCancel}>Done</button>
+    <Button onClick={onCancel}>Done</Button>
   </div>
 
   return <div className="block-editor">
     <div className="format-bar" aria-label="Block formatting">
-      {(block.type === 'heading' || block.type === 'paragraph') && <select aria-label="Block style"
-        defaultValue={block.type === 'heading' ? MarkdownDocument.outline(block.text)[0]?.depth ?? 2 : 0} onChange={(event) => {
-          const level = headingLevels.find((value) => value === Number(event.target.value))
+      {(block.type === 'heading' || block.type === 'paragraph') && <Dropdown label="Block style" options={blockStyles}
+        defaultValue={block.type === 'heading' ? MarkdownDocument.outline(block.text)[0]?.depth ?? 2 : 0}
+        onChange={(value) => {
+          const level = headingLevels.find((level) => level === value)
           if (level) editor?.chain().focus().setHeading({ level }).run()
           else editor?.chain().focus().setParagraph().run()
-        }}>
-        <option value={0}>Paragraph</option>
-        {headingLevels.map((level) => <option key={level} value={level}>Heading {level}</option>)}
-      </select>}
-      <button title="Bold" aria-label="Bold" onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold /></button>
-      <button title="Italic" aria-label="Italic" onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic /></button>
-      <button title="Strikethrough" aria-label="Strikethrough" onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough /></button>
-      <button title="Inline code" aria-label="Inline code" onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleCode().run()}><Code2 /></button>
-      <button title="Edit link" aria-label="Edit link" onMouseDown={(e) => e.preventDefault()} onClick={() => {
+        }} />}
+      <Button title="Bold" aria-label="Bold" onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleBold().run()}><Bold /></Button>
+      <Button title="Italic" aria-label="Italic" onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleItalic().run()}><Italic /></Button>
+      <Button title="Strikethrough" aria-label="Strikethrough" onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleStrike().run()}><Strikethrough /></Button>
+      <Button title="Inline code" aria-label="Inline code" onMouseDown={(e) => e.preventDefault()} onClick={() => editor?.chain().focus().toggleCode().run()}><Code2 /></Button>
+      <Button title="Edit link" aria-label="Edit link" onMouseDown={(e) => e.preventDefault()} onClick={() => {
         setUrl(editor?.getAttributes('link').href ?? '')
         setEditingLink(!editingLink)
-      }}><Link2 /></button>
+      }}><Link2 /></Button>
       <span className="format-divider" />
-      <button title="Undo typing" aria-label="Undo typing" onClick={() => editor?.chain().focus().undo().run()}><Undo2 /></button>
-      <button title="Redo typing" aria-label="Redo typing" onClick={() => editor?.chain().focus().redo().run()}><Redo2 /></button>
+      <Button title="Undo typing" aria-label="Undo typing" onClick={() => editor?.chain().focus().undo().run()}><Undo2 /></Button>
+      <Button title="Redo typing" aria-label="Redo typing" onClick={() => editor?.chain().focus().redo().run()}><Redo2 /></Button>
     </div>
     {editingLink && <form className="inline-form" onSubmit={applyLink}>
-      <input autoFocus aria-label="Link destination" placeholder="Link destination" value={url} onChange={(e) => setUrl(e.target.value)} />
-      <button>Apply link</button>
-      <button type="button" onClick={() => setEditingLink(false)}>Cancel</button>
+      <Input autoFocus aria-label="Link destination" placeholder="Link destination" value={url} onChange={(e) => setUrl(e.target.value)} />
+      <Button type="submit">Apply link</Button>
+      <Button type="button" onClick={() => setEditingLink(false)}>Cancel</Button>
     </form>}
     <EditorContent editor={editor} />
     {block.type === 'table' && <div className="block-actions">
-      <button onClick={() => editor?.chain().focus().addRowAfter().run()}>Add row</button>
-      <button onClick={() => editor?.chain().focus().addColumnAfter().run()}>Add column</button>
-      <button onClick={() => editor?.chain().focus().deleteRow().run()}>Delete row</button>
-      <button onClick={() => editor?.chain().focus().deleteColumn().run()}>Delete column</button>
+      <Button onClick={() => editor?.chain().focus().addRowAfter().run()}>Add row</Button>
+      <Button onClick={() => editor?.chain().focus().addColumnAfter().run()}>Add column</Button>
+      <Button onClick={() => editor?.chain().focus().deleteRow().run()}>Delete row</Button>
+      <Button onClick={() => editor?.chain().focus().deleteColumn().run()}>Delete column</Button>
     </div>}
     <div className="block-actions">
-      <button className="apply" onClick={onApply}>Apply block</button>
-      <button onClick={onCancel}>Cancel block edit</button>
-      <button className="remove-block" title="Remove block" aria-label="Remove block" onClick={onRemove}><Trash2 /></button>
+      <Button variant="primary" onClick={onApply}>Apply block</Button>
+      <Button onClick={onCancel}>Cancel block edit</Button>
+      <Button className="remove-block" title="Remove block" aria-label="Remove block" onClick={onRemove}><Trash2 /></Button>
     </div>
   </div>
 }

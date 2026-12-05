@@ -1,4 +1,4 @@
-import { Menu } from '@base-ui/react/menu'
+import { Menu, type MenuItem } from '../../controls/menu'
 import { Ellipsis } from 'lucide-react'
 import type { PanelForm, Project } from '../../state/app-store'
 import { workspaceController } from '../../state/workspace-controller'
@@ -13,20 +13,15 @@ interface ProjectActionsProps {
 
 /** Opens the menu for managing one project. */
 export function ProjectActions({ project, active, busy, onForm }: ProjectActionsProps) {
-  return <Menu.Root>
-    <Menu.Trigger className="icon-button" aria-label={'Actions for ' + project.name} disabled={busy}><Ellipsis /></Menu.Trigger>
-    <Menu.Portal>
-      <Menu.Positioner className="select-positioner" sideOffset={4} align="end">
-        <Menu.Popup className="select-popup">
-          <Menu.Item className="select-option" onClick={() => onForm({ kind: 'rename-project', project })}>Rename label</Menu.Item>
-          <Menu.Item className="select-option" disabled={!project.available}
-            onClick={() => { void workspaceController.projectAction('revealProject', project) }}>Show folder</Menu.Item>
-          {!project.available && <Menu.Item className="select-option" disabled={active}
-            onClick={() => { void workspaceController.projectAction('locateProject', project) }}>Locate</Menu.Item>}
-          <Menu.Item className="select-option"
-            onClick={() => { void workspaceController.projectAction('removeProject', project) }}>Remove</Menu.Item>
-        </Menu.Popup>
-      </Menu.Positioner>
-    </Menu.Portal>
-  </Menu.Root>
+  const items: MenuItem[] = [
+    { label: 'Rename label', onSelect: () => onForm({ kind: 'rename-project', project }) },
+    { label: 'Show folder', disabled: !project.available,
+      onSelect: () => { void workspaceController.projectAction('revealProject', project) } },
+  ]
+  if (!project.available) {
+    items.push({ label: 'Locate', disabled: active,
+      onSelect: () => { void workspaceController.projectAction('locateProject', project) } })
+  }
+  items.push({ label: 'Remove', onSelect: () => { void workspaceController.projectAction('removeProject', project) } })
+  return <Menu icon align="end" label={'Actions for ' + project.name} disabled={busy} items={items}><Ellipsis /></Menu>
 }

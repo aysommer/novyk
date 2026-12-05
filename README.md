@@ -45,7 +45,8 @@ The ZIP passed integrity checks. Installation and native dialogs have not been t
 
 - `src/main.ts` creates the Electron window. `src/workspace.ts` owns filesystem access and writes session state outside the project folder.
 - `src/state` holds the Zustand store and workspace controller. Watcher events carry a session token so a delayed result cannot replace the document from another project.
-- `src/components` contains the renderer. Shared controls wrap Base UI. The file tree and quick-open results use TanStack Virtual.
+- `src/components` contains the renderer. The file tree and quick-open results use TanStack Virtual.
+- `src/controls` contains shared UI and styles. Import controls by name from their folders, such as `controls/button`, `controls/input`, or `controls/card`. Base UI imports live in this module.
 - `src/markdown.ts` identifies the source range for each editable block. A visual edit replaces that range and checks whether surrounding blocks still parse the same way.
 
 ## Test local embeddings
