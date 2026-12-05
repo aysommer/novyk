@@ -146,6 +146,7 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
       workspaces.saveSession(token, { document, expanded, scroll: position, treeScroll }),
     ),
     read: command([string, string], (token, relative) => workspaces.currentDocument(token, relative)),
+    searchProject: command([string, string], (token, query) => workspaces.searchProject(token, query)),
     image: command([string, string], async (token, relative) => {
       const mime = imageTypes.get(path.extname(relative).toLowerCase())
       if (!mime) return null
@@ -205,6 +206,7 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
       }
       try {
         await shell.trashItem(file)
+        workspaces.invalidateSearch()
         return true
       } catch (error) {
         if (WorkspaceFiles.hasCode(error, 'ENOENT', 'EACCES', 'EPERM')) throw error

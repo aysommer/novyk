@@ -26,6 +26,7 @@ export function App() {
   const [dialog, setDialog] = useState<ShellDialog | null>(null)
   const dark = useDarkTheme()
   const settings = useApp((state) => state.settings)
+  const active = useApp((state) => state.workspace?.active)
   const entries = useApp((state) => state.workspace?.entries)
   const allEntries = useMemo(
     () =>
@@ -154,8 +155,10 @@ export function App() {
         <AppearanceDialog
           onClose={closeDialog}
         />
-      ) : dialog?.kind === 'quick-open' ? (
+      ) : dialog?.kind === 'quick-open' && active?.projectId ? (
         <QuickOpen
+          key={active.token}
+          token={active.token}
           entries={allEntries}
           onClose={closeDialog}
           onOpen={(entry) => {

@@ -17,6 +17,75 @@ async function setup(t, notify = () => {}) {
   return { temp, storage, workspaces }
 }
 
+test('project search ranks saved English and Russian words and stays within the open project', async (t) => {
+  const { temp, workspaces } = await setup(t)
+  const root = path.join(temp, 'Project')
+  const other = path.join(temp, 'Other project')
+  await mkdir(root)
+  await mkdir(other)
+  const russian = '\u0415\u043b\u043a\u0430'
+  const accented = '\u0451\u043b\u043a\u0430'
+  const source = '# Guide\n\n' + accented + ' indexing indexing for local notes.'
+  await writeFile(path.join(root, 'guide.md'), source)
+  await writeFile(path.join(root, 'reference.markdown'), russian + ' indexing once.')
+  await writeFile(path.join(root, 'short.md'), 'reindexing ' + russian)
+  await writeFile(path.join(root, 'excluded.txt'), source)
+  await writeFile(path.join(root, 'malformed.md'), Buffer.from([255]))
+  const unrelated = path.join(other, 'private.md')
+  await writeFile(unrelated, source)
+  if (process.platform !== 'win32') {
+    await symlink(unrelated, path.join(root, 'linked.md'))
+    await symlink(other, path.join(root, 'linked-folder'), 'dir')
+  }
+  await workspaces.openFolder(root)
+  const token = (await workspaces.snapshot()).active.token
+  const hits = await workspaces.searchProject(token, 'INDEXING ' + russian)
+  assert.deepEqual(hits.map(({ entry }) => entry.path), ['guide.md', 'reference.markdown'])
+  assert.ok(hits[0].excerpt.includes(accented + ' indexing'))
+  assert.deepEqual(await workspaces.searchProject(token, 'indexing missing'), [])
+  assert.deepEqual(await workspaces.searchProject(token, '?!'), [])
+  await assert.rejects(() => workspaces.searchProject(token, 'a'.repeat(257)), /query is too long/)
+
+  await workspaces.openFolder(other)
+  const next = (await workspaces.snapshot()).active.token
+  await assert.rejects(() => workspaces.searchProject(token, russian), /session has ended/)
+  assert.deepEqual((await workspaces.searchProject(next, russian)).map(({ entry }) => entry.path), ['private.md'])
+  await workspaces.openFile(unrelated)
+  const standalone = (await workspaces.snapshot()).active.token
+  await assert.rejects(() => workspaces.searchProject(standalone, russian), /Open a folder/)
+})
+
+test('project search refreshes after saves, external edits, moves and deletion', { timeout: 5000 }, async (t) => {
+  let notify
+  const { temp, workspaces } = await setup(t, (token) => notify?.(token))
+  const root = path.join(temp, 'Project')
+  const file = path.join(root, 'guide.md')
+  await mkdir(root)
+  await writeFile(file, 'original')
+  await workspaces.openFolder(root)
+  const token = (await workspaces.snapshot()).active.token
+  assert.equal((await workspaces.searchProject(token, 'original')).length, 1)
+
+  const { revision } = await workspaces.readDocument(token, 'guide.md')
+  const saved = new Promise((resolve) => { notify = resolve })
+  const save = await workspaces.saveDocument(token, 'guide.md', revision, 'updated')
+  assert.equal(save.saved, true)
+  await saved
+  assert.deepEqual(await workspaces.searchProject(token, 'original'), [])
+  assert.equal((await workspaces.searchProject(token, 'updated')).length, 1)
+
+  const changed = new Promise((resolve) => { notify = resolve })
+  await writeFile(file, 'external')
+  assert.equal(await changed, token)
+  assert.deepEqual(await workspaces.searchProject(token, 'updated'), [])
+  assert.equal((await workspaces.searchProject(token, 'external')).length, 1)
+
+  await workspaces.moveEntry(token, 'guide.md', '', 'renamed.md')
+  assert.deepEqual((await workspaces.searchProject(token, 'external')).map(({ entry }) => entry.path), ['renamed.md'])
+  await workspaces.permanentlyDelete(token, 'renamed.md')
+  assert.deepEqual(await workspaces.searchProject(token, 'external'), [])
+})
+
 test('project IDs and isolated sessions survive restarts, moves, and registry removal', async (t) => {
   const { temp, storage, workspaces } = await setup(t)
   const first = path.join(temp, 'First project')

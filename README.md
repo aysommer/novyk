@@ -37,7 +37,8 @@ The disk image contains an ad hoc signed app for local installation. For distrib
 
 - Choose **Open folder** to register an existing directory. In **Create project**, enter a name to create a subfolder in the location you choose. Leave the name blank to select or create an empty project folder in the folder picker.
 - Use the **Projects** view to reopen projects. Open a project's actions menu to rename its label, show its folder, locate a missing folder, or remove it from the list. Removing a project from the list leaves its files on disk.
-- Press Ctrl/Cmd+K to find a file by name or path. The file tree supports creating, moving, renaming, and deleting entries. Deletion uses the system trash when available. Permanent deletion requires confirmation.
+- Press Ctrl/Cmd+K and choose **File names** to find a file by name or path. **Contents** searches the active project's saved Markdown on disk and shows an excerpt for each match. Search matches whole words in English and Russian, regardless of case, and requires every word in the query.
+- The file tree supports creating, moving, renaming, and deleting entries. Deletion uses the system trash when available. Permanent deletion requires confirmation.
 - Use **Read** for the rendered document and its outline. In **Visual**, double-click a block to edit it or press `/` at the start of a block to insert one. Use **Source** for frontmatter, comments, and syntax the visual editor cannot preserve.
 - Press Ctrl/Cmd+S to save. If the file changed on disk, reload it, save a copy of your draft, or choose to overwrite the version shown in the conflict notice.
 - Open **Settings** from the workspace rail to change the theme, reading width, or text size.

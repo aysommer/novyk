@@ -5,6 +5,8 @@ import {
 } from 'node:fs/promises'
 import path from 'node:path'
 import { WorkspaceFiles } from './shared/WorkspaceFiles.ts'
+import { ProjectSearchIndex } from './search/ProjectSearchIndex.ts'
+import { searchQueryLimit } from './search/types.ts'
 
 /**
  * A registered folder, its display label, and the time it was last opened.
@@ -104,6 +106,7 @@ export class Workspaces {
   private registry: Registry = { projects: [], last: null, restore: true }
   private active?: Active
   private watcher?: FSWatcher
+  private projectSearch?: ProjectSearchIndex
   private refreshTimer?: ReturnType<typeof setTimeout>
   private readonly storage: string
   private readonly notify: (token: string) => void
@@ -346,21 +349,56 @@ export class Workspaces {
   }
 
   /**
+   * Searches saved Markdown in the active project only.
+   */
+  async searchProject(token: string, query: string) {
+    const scope = this.checkSession(token)
+    if (!('project' in scope) || !this.projectSearch) throw new Error('Open a folder to search its contents.')
+    if (query.length > searchQueryLimit) throw new Error('The search query is too long.')
+    const search = this.projectSearch
+    await this.checkedRoot(scope.project)
+    this.checkSession(token)
+    if (!this.watcher) search.invalidate()
+    const results = await search.search(query)
+    this.checkSession(token)
+    return results
+  }
+
+  /**
+   * Revalidates the index after a project file changes.
+   */
+  invalidateSearch() {
+    this.projectSearch?.invalidate()
+  }
+
+  /**
    * Replaces the current watcher and starts one for the new scope.
    */
   private setActive(scope: Active['scope'] | undefined) {
     clearTimeout(this.refreshTimer)
     this.watcher?.close()
     this.watcher = undefined
+    this.projectSearch = undefined
     this.active = scope ? { token: randomUUID(), scope } : undefined
     if (!this.active || !scope) return
 
     const { token } = this.active
     const folder = 'project' in scope
+    if (folder) {
+      this.projectSearch = new ProjectSearchIndex(
+        () => {
+          this.checkSession(token)
+          return this.tree()
+        },
+        (relative) => this.workspacePath(token, relative),
+      )
+    }
     /**
      * Coalesces filesystem events and sends only notifications for the active session.
      */
     const changed = () => {
+      if (this.active?.token !== token) return
+      this.invalidateSearch()
       clearTimeout(this.refreshTimer)
       this.refreshTimer = setTimeout(() => {
         if (this.active?.token === token) this.notify(token)
@@ -372,11 +410,13 @@ export class Workspaces {
       }, (_event, file) => {
         if (folder || !file || String(file) === path.basename(scope.file)) changed()
       })
-      this.watcher.on('error', changed)
+      this.watcher.on('error', () => {
+        if (this.active?.token !== token) return
+        this.watcher?.close()
+        this.watcher = undefined
+        changed()
+      })
     } catch {
-      /**
-       * Coalesces filesystem events and sends only notifications for the active session.
-       */
       changed()
     }
   }
@@ -489,6 +529,7 @@ export class Workspaces {
       return latest?.revision === expected
     }, (await stat(file)).mode & 0o777)
     if (!replaced) return { saved: false as const, current: latest }
+    this.invalidateSearch()
     return {
       saved: true as const,
       document: { ...current, source, revision: WorkspaceFiles.hash(Buffer.from(source, 'utf8')) },
@@ -501,6 +542,7 @@ export class Workspaces {
   async saveCopy(selected: string, source: string) {
     if (!WorkspaceFiles.isMarkdown(selected)) throw new Error('Use a .md or .markdown extension.')
     await writeFile(selected, source, { flag: 'wx', encoding: 'utf8' })
+    this.invalidateSearch()
   }
 
   /**
@@ -523,6 +565,7 @@ export class Workspaces {
     const target = path.join(folder, name)
     if (kind === 'folder') await mkdir(target)
     else await writeFile(target, '', { flag: 'wx' })
+    this.invalidateSearch()
     return parent ? `${parent}/${name}` : name
   }
 
@@ -544,6 +587,7 @@ export class Workspaces {
     }
     if (process.platform !== 'win32' || !WorkspaceFiles.samePath(entry.file, destination)) await WorkspaceFiles.absent(destination)
     await rename(entry.file, destination)
+    this.invalidateSearch()
     return parent ? `${parent}/${name}` : name
   }
 
@@ -564,5 +608,6 @@ export class Workspaces {
   async permanentlyDelete(token: string, relative: string) {
     const entry = await this.entry(token, relative)
     await rm(entry.file, { recursive: entry.stats.isDirectory() })
+    this.invalidateSearch()
   }
 }

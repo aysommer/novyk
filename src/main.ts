@@ -89,9 +89,10 @@ async function openWindow() {
         typeof name !== 'string' || !Object.hasOwn(commands, name)) {
       throw new Error('Invalid desktop request.')
     }
-    const result = queue.then<unknown>(() => commands[name as keyof typeof commands].dispatch(args))
-    queue = result.catch(() => {})
     try {
+      if (name === 'searchProject') return await commands.searchProject.dispatch(args)
+      const result = queue.then<unknown>(() => commands[name as keyof typeof commands].dispatch(args))
+      queue = result.catch(() => {})
       return await result
     } catch (error) {
       throw new Error(readableError(error))
@@ -232,6 +233,21 @@ async function openWindow() {
           press(input, 'Escape')
           await waitFor('file finder closed', () => !document.querySelector('.quick-open'))
           if (tree.scrollTop <= 20000) throw new Error('Closing the file finder moved the tree')
+
+          document.querySelector('.quick-link').click()
+          await waitFor('contents search mode', () => button('Contents')).then((mode) => mode.click())
+          const contents = await waitFor('contents search field', () =>
+            document.querySelector('input[aria-label="Search project contents"]'))
+          Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(contents, 'updated paragraph')
+          contents.dispatchEvent(new Event('input', { bubbles: true }))
+          await waitFor('content result with a saved excerpt', () => {
+            const result = document.querySelector('.quick-results [role=option]')
+            return result?.textContent.includes('example.md') &&
+              result.querySelector('.search-excerpt')?.textContent.includes('Updated paragraph.')
+          })
+          contents.form.requestSubmit()
+          await waitFor('opened content match', () =>
+            !document.querySelector('.quick-open') && document.querySelector('section')?.textContent.includes('Updated paragraph.'))
 
           // Switch through the project manager to verify that each tree restores its own offset.
           const activate = async (name) => {
