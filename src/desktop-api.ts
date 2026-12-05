@@ -4,35 +4,53 @@ import path from 'node:path'
 import { type Workspaces } from './workspace'
 import { WorkspaceFiles } from './shared/WorkspaceFiles'
 
-/** Validates a string argument from the renderer. */
+/**
+ * Validates a string argument from the renderer.
+ */
 const string = (value: unknown): value is string => typeof value === 'string'
-/** Validates a boolean argument from the renderer. */
+/**
+ * Validates a boolean argument from the renderer.
+ */
 const boolean = (value: unknown): value is boolean => typeof value === 'boolean'
-/** Checks that an IPC value is an array containing only strings. */
+/**
+ * Checks that an IPC value is an array containing only strings.
+ */
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(string)
-/** Accepts a document path or null. */
+/**
+ * Accepts a document path or null.
+ */
 const nullableString = (value: unknown): value is string | null => value === null || string(value)
-/** Checks that a scroll offset is finite and nonnegative. */
+/**
+ * Checks that a scroll offset is finite and nonnegative.
+ */
 const scroll = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0
-/** Accepts the allowed file-tree entry kinds. */
+/**
+ * Accepts the allowed file-tree entry kinds.
+ */
 const entryKind = (value: unknown): value is 'folder' | 'file' => value === 'folder' || value === 'file'
 const imageTypes = new Map([
   ['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'],
   ['.webp', 'image/webp'], ['.avif', 'image/avif'], ['.bmp', 'image/bmp'],
 ])
 const attachments = new Set([...imageTypes.keys(), '.pdf', '.txt', '.csv', '.mp3', '.mp4', '.ogg', '.wav', '.webm'])
-/** Type guard for an individual IPC command argument. */
+/**
+ * Type guard for an individual IPC command argument.
+ */
 type Validator<T> = (value: unknown) => value is T
 
-/** Checks command arguments before passing them to the handler. */
+/**
+ * Checks command arguments before passing them to the handler.
+ */
 function command<Args extends unknown[], Result>(
   validators: { [K in keyof Args]: Validator<Args[K]> },
   run: (...args: Args) => Result,
 ) {
   return {
     run,
-    /** Validates the entire payload before running the desktop handler. */
+    /**
+     * Validates the entire payload before running the desktop handler.
+     */
     dispatch(args: unknown[]) {
       if (args.length !== validators.length || !validators.every((validate, i) => validate(args[i]))) {
         throw new Error('Invalid desktop request.')
@@ -42,16 +60,24 @@ function command<Args extends unknown[], Result>(
   }
 }
 
-/** Creates the commands exposed by the preload bridge. */
+/**
+ * Creates the commands exposed by the preload bridge.
+ */
 export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, close: () => void) {
-  /** Reads the current workspace and registry snapshot. */
+  /**
+   * Reads the current workspace and registry snapshot.
+   */
   const snapshot = () => workspaces.snapshot()
   const filters = [{ name: 'Markdown', extensions: ['md', 'markdown'] }]
-  /** Prompts for a directory and returns the selected path, if any. */
+  /**
+   * Prompts for a directory and returns the selected path, if any.
+   */
   async function pickFolder(title: string) {
     return (await dialog.showOpenDialog(window, { title, properties: ['openDirectory'] })).filePaths[0]
   }
-  /** Returns true only if the user picks the named action. */
+  /**
+   * Returns true only if the user picks the named action.
+   */
   async function confirm(message: string, detail: string, action: string) {
     return (await dialog.showMessageBox(window, {
       type: 'warning', message, detail,
@@ -200,5 +226,7 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
   }
 }
 
-/** Map of desktop command names to their validated handlers. */
+/**
+ * Map of desktop command names to their validated handlers.
+ */
 export type DesktopCommands = ReturnType<typeof desktopCommands>

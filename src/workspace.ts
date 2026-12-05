@@ -6,56 +6,72 @@ import {
 import path from 'node:path'
 import { WorkspaceFiles } from './shared/WorkspaceFiles.ts'
 
-/** A registered folder, its display label, and the time it was last opened. */
-export interface Project {
+/**
+ * A registered folder, its display label, and the time it was last opened.
+ */
+export type Project = {
   id: string
   name: string
   root: string
   openedAt: number
 }
 
-/** Persisted selection, expansion, and scroll positions for a registered project. */
-export interface Session {
+/**
+ * Persisted selection, expansion, and scroll positions for a registered project.
+ */
+export type Session = {
   document: string | null
   expanded: string[]
   scroll: number
   treeScroll?: number
 }
 
-/** Persistent project registry and startup preferences. */
-interface Registry {
+/**
+ * Persistent project registry and startup preferences.
+ */
+type Registry = {
   projects: Project[]
   last: string | null
   restore: boolean
 }
 
-/** One filesystem entry in the project explorer. */
-export interface Entry {
+/**
+ * One filesystem entry in the project explorer.
+ */
+export type Entry = {
   name: string
   path: string
   kind: 'folder' | 'file'
   children?: Entry[]
 }
 
-/** Decoded Markdown and its revision from disk. */
-export interface DocumentData {
+/**
+ * Decoded Markdown and its revision from disk.
+ */
+export type DocumentData = {
   path: string
   name: string
   source: string
   revision: string
 }
 
-/** The current filesystem scope and its unique session token. */
+/**
+ * The current filesystem scope and its unique session token.
+ */
 type Active = {
   token: string
   scope: { project: Project } | { file: string }
 }
 
-/** Creates an empty session for projects without saved state. */
+/**
+ * Creates an empty session for projects without saved state.
+ */
 const blankSession = (): Session => ({ document: null, expanded: [], scroll: 0 })
 const decode = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
 
-/** Builds a sorted Markdown tree without following symbolic links. */
+/**
+ * Builds a sorted Markdown tree without following symbolic links.
+ */
 async function scan(folder: string, relative = ''): Promise<Entry[]> {
   const contents = await readdir(folder, { withFileTypes: true })
   const entries = await Promise.all(contents.map(async (entry): Promise<Entry | null> => {
@@ -81,7 +97,9 @@ async function scan(folder: string, relative = ''): Promise<Entry[]> {
   )
 }
 
-/** Owns project registration, watch notifications, and scoped filesystem operations. */
+/**
+ * Owns project registration, watch notifications, and scoped filesystem operations.
+ */
 export class Workspaces {
   private registry: Registry = { projects: [], last: null, restore: true }
   private active?: Active
@@ -90,13 +108,17 @@ export class Workspaces {
   private readonly storage: string
   private readonly notify: (token: string) => void
 
-  /** Sets the registry location and the callback for coalesced filesystem events. */
+  /**
+   * Sets the registry location and the callback for coalesced filesystem events.
+   */
   constructor(storage: string, notify: (token: string) => void) {
     this.storage = storage
     this.notify = notify
   }
 
-  /** Loads the registry and restores the last available project when enabled. */
+  /**
+   * Loads the registry and restores the last available project when enabled.
+   */
   async initialize() {
     await mkdir(this.storage, { recursive: true })
     this.registry = await WorkspaceFiles.loadJson(this.registryFile, this.registry)
@@ -106,32 +128,42 @@ export class Workspaces {
     }
   }
 
-  /** Returns the registry file in the application data directory. */
+  /**
+   * Returns the registry file in the application data directory.
+   */
   private get registryFile() {
     return path.join(this.storage, 'projects.json')
   }
 
-  /** Commits new registry contents before replacing the in-memory registry. */
+  /**
+   * Commits new registry contents before replacing the in-memory registry.
+   */
   private async updateRegistry(registry: Registry) {
     await WorkspaceFiles.atomicWrite(this.registryFile, JSON.stringify(registry, null, 2) + '\n')
     this.registry = registry
   }
 
-  /** Finds a registry entry or rejects an unknown project ID. */
+  /**
+   * Finds a registry entry or rejects an unknown project ID.
+   */
   private project(id: string) {
     const project = this.registry.projects.find((item) => item.id === id)
     if (!project) throw new Error('This project is no longer registered.')
     return project
   }
 
-  /** Revalidates the canonical identity of a registered root. */
+  /**
+   * Revalidates the canonical identity of a registered root.
+   */
   private async checkedRoot(project: Project) {
     const root = await WorkspaceFiles.canonicalFolder(project.root)
     if (!WorkspaceFiles.samePath(root, project.root)) throw new Error('The project path changed. Locate the folder again.')
     return root
   }
 
-  /** Reports whether a project root is still accessible. */
+  /**
+   * Reports whether a project root is still accessible.
+   */
   private async available(project: Project) {
     try {
       await this.checkedRoot(project)
@@ -141,7 +173,9 @@ export class Workspaces {
     }
   }
 
-  /** Scans the active workspace, or returns an empty list for a standalone document. */
+  /**
+   * Scans the active workspace, or returns an empty list for a standalone document.
+   */
   private async tree() {
     const active = this.active
     if (!active || !('project' in active.scope)) return []
@@ -154,7 +188,9 @@ export class Workspaces {
     }
   }
 
-  /** Returns project availability, active session identity, and current entries. */
+  /**
+   * Returns project availability, active session identity, and current entries.
+   */
   async snapshot() {
     const active = this.active
     const projects = await Promise.all(this.registry.projects.map(async (project) => ({
@@ -172,7 +208,9 @@ export class Workspaces {
     }
   }
 
-  /** Opens a registered root and records the last-open timestamp. */
+  /**
+   * Opens a registered root and records the last-open timestamp.
+   */
   async activate(id: string) {
     const project = this.project(id)
     await this.checkedRoot(project)
@@ -184,7 +222,9 @@ export class Workspaces {
     this.setActive({ project: updated })
   }
 
-  /** Opens an existing canonical project or registers the selected folder. */
+  /**
+   * Opens an existing canonical project or registers the selected folder.
+   */
   async openFolder(selected: string) {
     const root = await WorkspaceFiles.canonicalFolder(selected)
     const existing = this.registry.projects.find((item) => WorkspaceFiles.samePath(item.root, root))
@@ -199,7 +239,9 @@ export class Workspaces {
     this.setActive({ project })
   }
 
-  /** Creates a folder under the selected parent or registers an empty folder. */
+  /**
+   * Creates a folder under the selected parent or registers an empty folder.
+   */
   async createProject(selected: string, name: string) {
     const folder = await WorkspaceFiles.canonicalFolder(selected)
     if (!name) {
@@ -213,7 +255,9 @@ export class Workspaces {
     await this.openFolder(target)
   }
 
-  /** Opens a single Markdown file without adding its parent to the registry. */
+  /**
+   * Opens a single Markdown file without adding its parent to the registry.
+   */
   async openFile(selected: string) {
     const file = await realpath(selected)
     if (!WorkspaceFiles.isMarkdown(path.basename(file)) || !(await lstat(file)).isFile()) {
@@ -224,18 +268,24 @@ export class Workspaces {
     this.setActive({ file })
   }
 
-  /** Clears the active scope and the last-project startup preference. */
+  /**
+   * Clears the active scope and the last-project startup preference.
+   */
   async close() {
     await this.updateRegistry({ ...this.registry, last: null })
     this.setActive(undefined)
   }
 
-  /** Persists whether to reopen the last project at startup. */
+  /**
+   * Persists whether to reopen the last project at startup.
+   */
   async setRestore(restore: boolean) {
     await this.updateRegistry({ ...this.registry, restore })
   }
 
-  /** Changes a display label without renaming the project directory. */
+  /**
+   * Changes a display label without renaming the project directory.
+   */
   async renameProject(id: string, name: string) {
     const project = this.project(id)
     if (!name.trim()) throw new Error('Enter a project name.')
@@ -248,7 +298,9 @@ export class Workspaces {
     }
   }
 
-  /** Rebinds an unavailable inactive project to a user-selected root. */
+  /**
+   * Rebinds an unavailable inactive project to a user-selected root.
+   */
   async recoverProject(id: string, selected: string) {
     const project = this.project(id)
     if (this.active && 'project' in this.active.scope && this.active.scope.project.id === id) {
@@ -263,7 +315,9 @@ export class Workspaces {
     })
   }
 
-  /** Removes a registry entry and stops its watcher without deleting files. */
+  /**
+   * Removes a registry entry and stops its watcher without deleting files.
+   */
   async removeProject(id: string) {
     this.project(id)
     await this.updateRegistry({
@@ -276,18 +330,24 @@ export class Workspaces {
     }
   }
 
-  /** Returns the verified root for opening in the system file browser. */
+  /**
+   * Returns the verified root for opening in the system file browser.
+   */
   revealPath(id: string) {
     return this.checkedRoot(this.project(id))
   }
 
-  /** Rejects commands carrying a stale workspace token. */
+  /**
+   * Rejects commands carrying a stale workspace token.
+   */
   checkSession(token: string) {
     if (!this.active || this.active.token !== token) throw new Error('This workspace session has ended.')
     return this.active.scope
   }
 
-  /** Replaces the current watcher and starts one for the new scope. */
+  /**
+   * Replaces the current watcher and starts one for the new scope.
+   */
   private setActive(scope: Active['scope'] | undefined) {
     clearTimeout(this.refreshTimer)
     this.watcher?.close()
@@ -297,7 +357,9 @@ export class Workspaces {
 
     const { token } = this.active
     const folder = 'project' in scope
-    /** Coalesces filesystem events and sends only notifications for the active session. */
+    /**
+     * Coalesces filesystem events and sends only notifications for the active session.
+     */
     const changed = () => {
       clearTimeout(this.refreshTimer)
       this.refreshTimer = setTimeout(() => {
@@ -312,24 +374,32 @@ export class Workspaces {
       })
       this.watcher.on('error', changed)
     } catch {
-      /** Coalesces filesystem events and sends only notifications for the active session. */
+      /**
+       * Coalesces filesystem events and sends only notifications for the active session.
+       */
       changed()
     }
   }
 
-  /** Stops filesystem notifications and releases the active scope. */
+  /**
+   * Stops filesystem notifications and releases the active scope.
+   */
   dispose() {
     this.setActive(undefined)
   }
 
-  /** Restores persisted state for a registered project or the active standalone file. */
+  /**
+   * Restores persisted state for a registered project or the active standalone file.
+   */
   async readSession(token: string) {
     const scope = this.checkSession(token)
     if (!('project' in scope)) return { ...blankSession(), document: path.basename(scope.file) }
     return WorkspaceFiles.loadJson(this.sessionFile(scope.project.id), blankSession())
   }
 
-  /** Writes session metadata to the application data directory. */
+  /**
+   * Writes session metadata to the application data directory.
+   */
   async saveSession(token: string, session: Session) {
     const scope = this.checkSession(token)
     if (!('project' in scope)) return
@@ -338,12 +408,16 @@ export class Workspaces {
     await WorkspaceFiles.atomicWrite(file, JSON.stringify(session, null, 2) + '\n')
   }
 
-  /** Returns the state file for a registered project. */
+  /**
+   * Returns the state file for a registered project.
+   */
   private sessionFile(id: string) {
     return path.join(this.storage, 'projects', id, 'session.json')
   }
 
-  /** Resolves an existing path under a validated project root and rejects symlinks. */
+  /**
+   * Resolves an existing path under a validated project root and rejects symlinks.
+   */
   private async workspacePath(token: string, relative: string) {
     const scope = this.checkSession(token)
     if (!('project' in scope)) throw new Error('Open a folder to manage its contents.')
@@ -360,7 +434,9 @@ export class Workspaces {
     return current
   }
 
-  /** Verifies Markdown extension and access within the current filesystem scope. */
+  /**
+   * Verifies Markdown extension and access within the current filesystem scope.
+   */
   private async documentPath(token: string, relative: string) {
     const scope = this.checkSession(token)
     if (!WorkspaceFiles.isMarkdown(relative)) throw new Error('Select a Markdown file.')
@@ -371,7 +447,9 @@ export class Workspaces {
     return scope.file
   }
 
-  /** Reads UTF-8 text and hashes the original file bytes for conflict checks. */
+  /**
+   * Reads UTF-8 text and hashes the original file bytes for conflict checks.
+   */
   async readDocument(token: string, relative: string): Promise<DocumentData> {
     const file = await this.documentPath(token, relative)
     if (!(await lstat(file)).isFile()) throw new Error('Select a Markdown file.')
@@ -385,7 +463,9 @@ export class Workspaces {
     return { path: relative, name: path.basename(file), source, revision: WorkspaceFiles.hash(bytes) }
   }
 
-  /** Reads the file or returns null when it has been removed. */
+  /**
+   * Reads the file or returns null when it has been removed.
+   */
   async currentDocument(token: string, relative: string) {
     try {
       return await this.readDocument(token, relative)
@@ -395,7 +475,9 @@ export class Workspaces {
     }
   }
 
-  /** Replaces the file only if its revision still matches. Returns the current version on conflict. */
+  /**
+   * Replaces the file only if its revision still matches. Returns the current version on conflict.
+   */
   async saveDocument(token: string, relative: string, expected: string, source: string) {
     const current = await this.currentDocument(token, relative)
     if (current?.revision !== expected) return { saved: false as const, current }
@@ -413,13 +495,17 @@ export class Workspaces {
     }
   }
 
-  /** Creates a new Markdown file without overwriting an existing path. */
+  /**
+   * Creates a new Markdown file without overwriting an existing path.
+   */
   async saveCopy(selected: string, source: string) {
     if (!WorkspaceFiles.isMarkdown(selected)) throw new Error('Use a .md or .markdown extension.')
     await writeFile(selected, source, { flag: 'wx', encoding: 'utf8' })
   }
 
-  /** Returns a verified existing file path within the current workspace. */
+  /**
+   * Returns a verified existing file path within the current workspace.
+   */
   async attachment(token: string, relative: string) {
     if (!relative) throw new Error('Select a local attachment.')
     const file = await this.workspacePath(token, relative)
@@ -427,7 +513,9 @@ export class Workspaces {
     return file
   }
 
-  /** Creates a new Markdown file or directory under an allowed parent. */
+  /**
+   * Creates a new Markdown file or directory under an allowed parent.
+   */
   async createEntry(token: string, parent: string, name: string, kind: 'folder' | 'file') {
     WorkspaceFiles.validateName(name)
     if (kind === 'file' && !WorkspaceFiles.isMarkdown(name)) throw new Error('Use a .md or .markdown extension.')
@@ -438,7 +526,9 @@ export class Workspaces {
     return parent ? `${parent}/${name}` : name
   }
 
-  /** Moves a file or directory within the workspace without overwriting a destination. */
+  /**
+   * Moves a file or directory within the workspace without overwriting a destination.
+   */
   async moveEntry(token: string, relative: string, parent: string, name: string) {
     WorkspaceFiles.validateName(name)
     const entry = await this.entry(token, relative)
@@ -457,7 +547,9 @@ export class Workspaces {
     return parent ? `${parent}/${name}` : name
   }
 
-  /** Validates a mutable tree item and rejects attempts to act on the root. */
+  /**
+   * Validates a mutable tree item and rejects attempts to act on the root.
+   */
   async entry(token: string, relative: string) {
     if (!relative) throw new Error('The project root cannot be changed here.')
     const file = await this.workspacePath(token, relative)
@@ -466,7 +558,9 @@ export class Workspaces {
     return { file, stats }
   }
 
-  /** Permanently deletes an entry. The caller must ask for confirmation first. */
+  /**
+   * Permanently deletes an entry. The caller must ask for confirmation first.
+   */
   async permanentlyDelete(token: string, relative: string) {
     const entry = await this.entry(token, relative)
     await rm(entry.file, { recursive: entry.stats.isDirectory() })

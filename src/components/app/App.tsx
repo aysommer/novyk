@@ -1,3 +1,4 @@
+import { desktop } from '../../renderer-desktop'
 import { useEffect, useEffectEvent, useMemo, useState, type CSSProperties } from 'react'
 import type { MenuAction } from '../../contract'
 import { appStore, hasUnsavedChanges, useApp, type PanelForm } from '../../state/app-store'
@@ -13,32 +14,59 @@ import { AppearanceDialog } from './AppearanceDialog'
 import { Feedback } from './Feedback'
 import { Toolbar } from './Toolbar'
 
-/** The shell owns the open dialog while forms own their individual inputs. */
+/**
+ * The shell owns the open dialog while forms own their individual inputs.
+ */
 type ShellDialog = { kind: 'appearance' } | { kind: 'quick-open' } | { kind: 'form'; form: PanelForm }
 
-/** Mounts the workspace views and handles desktop menu commands and shortcuts. */
+/**
+ * Mounts the workspace views and handles desktop menu commands and shortcuts.
+ */
 export function App() {
   const [dialog, setDialog] = useState<ShellDialog | null>(null)
   const dark = useDarkTheme()
   const settings = useApp((state) => state.settings)
   const entries = useApp((state) => state.workspace?.entries)
-  const allEntries = useMemo(() => dialog?.kind === 'form' || dialog?.kind === 'quick-open' ?
-    Navigation.rows(entries ?? []).map(({ entry }) => entry) : [], [entries, dialog?.kind])
+  const allEntries = useMemo(
+    () =>
+      dialog?.kind === 'form' || dialog?.kind === 'quick-open'
+        ? Navigation.rows(entries ?? []).map(({ entry }) => entry)
+        : [],
+    [entries, dialog?.kind],
+  )
   const readingStyle = { '--reading-size': settings.size + 'px' } as CSSProperties
 
-  /** Opens a shell dialog for the supplied file or project operation. */
-  function showForm(form: PanelForm) { setDialog({ kind: 'form', form }) }
+  /**
+   * Opens a shell dialog for the supplied file or project operation.
+   */
+  function showForm(form: PanelForm) {
+    setDialog({ kind: 'form', form })
+  }
 
-  /** Opens the appearance preferences dialog. */
-  function showAppearance() { setDialog({ kind: 'appearance' }) }
+  /**
+   * Opens the appearance preferences dialog.
+   */
+  function showAppearance() {
+    setDialog({ kind: 'appearance' })
+  }
 
-  /** Opens a scoped finder for the workspace file tree. */
-  function showFinder() { setDialog({ kind: 'quick-open' }) }
+  /**
+   * Opens a scoped finder for the workspace file tree.
+   */
+  function showFinder() {
+    setDialog({ kind: 'quick-open' })
+  }
 
-  /** Dismisses the shell's current dialog. */
-  function closeDialog() { setDialog(null) }
+  /**
+   * Dismisses the shell's current dialog.
+   */
+  function closeDialog() {
+    setDialog(null)
+  }
 
-  /** Handles save and quick-open shortcuts without intercepting unrelated keyboard events. */
+  /**
+   * Handles save and quick-open shortcuts without intercepting unrelated keyboard events.
+   */
   const keyEvent = useEffectEvent((event: KeyboardEvent) => {
     if (!event.ctrlKey && !event.metaKey) return
     const state = appStore.getState()
@@ -53,7 +81,9 @@ export function App() {
     }
   })
 
-  /** Dispatches native File menu commands into the shell and controller. */
+  /**
+   * Dispatches native File menu commands into the shell and controller.
+   */
   const menuEvent = useEffectEvent((action: MenuAction) => {
     const state = appStore.getState()
     if (dialog || state.busy) return
@@ -64,10 +94,16 @@ export function App() {
 
   useEffect(() => {
     void workspaceController.initialize()
-    const removeChange = window.novyk.onChange((token) => { void workspaceController.refresh(token) })
-    const removeClose = window.novyk.onClose(() => { void workspaceController.closeWindow() })
-    const removeMenu = window.novyk.onMenu((action) => menuEvent(action))
-    /** Passes browser keyboard events to the latest shell shortcut handler. */
+    const removeChange = desktop.onChange((token) => {
+      void workspaceController.refresh(token)
+    })
+    const removeClose = desktop.onClose(() => {
+      void workspaceController.closeWindow()
+    })
+    const removeMenu = desktop.onMenu((action) => menuEvent(action))
+    /**
+     * Passes browser keyboard events to the latest shell shortcut handler.
+     */
     const onKey = (event: KeyboardEvent) => keyEvent(event)
     window.addEventListener('keydown', onKey)
     return () => {
@@ -78,22 +114,57 @@ export function App() {
     }
   }, [])
 
-  return <main className="app-shell" data-sidebar={settings.sidebar} data-width={settings.width} style={readingStyle}>
-    {settings.sidebar && <Sidebar onAppearance={showAppearance} onQuickOpen={showFinder} onForm={showForm} />}
-    <div className="work-area">
-      <Toolbar onAppearance={showAppearance} />
-      <Feedback />
-      <WelcomePanel onForm={showForm} onQuickOpen={showFinder} />
-      <DocumentPane dark={dark} />
-    </div>
-    {dialog?.kind === 'form' && <EditForm form={dialog.form}
-      folders={allEntries.filter((entry) => entry.kind === 'folder')} onCancel={closeDialog}
-      onSubmit={(name, folder) => workspaceController.submit(dialog.form, name, folder)} />}
-    {dialog?.kind === 'appearance' && <AppearanceDialog onClose={closeDialog} />}
-    {dialog?.kind === 'quick-open' && <QuickOpen entries={allEntries} onClose={closeDialog} onOpen={(entry) => {
-      closeDialog()
-      appStore.setState({ manager: false })
-      void workspaceController.open(entry)
-    }} />}
-  </main>
+  return (
+    <main
+      className="app-shell"
+      data-sidebar={settings.sidebar}
+      data-width={settings.width}
+      style={readingStyle}
+    >
+      {settings.sidebar ? (
+        <Sidebar
+          onAppearance={showAppearance}
+          onQuickOpen={showFinder}
+          onForm={showForm}
+        />
+      ) : null}
+      <div
+        className="work-area"
+      >
+        <Toolbar
+          onAppearance={showAppearance}
+        />
+        <Feedback />
+        <WelcomePanel
+          onForm={showForm}
+          onQuickOpen={showFinder}
+        />
+        <DocumentPane
+          dark={dark}
+        />
+      </div>
+      {dialog?.kind === 'form' ? (
+        <EditForm
+          form={dialog.form}
+          folders={allEntries.filter((entry) => entry.kind === 'folder')}
+          onCancel={closeDialog}
+          onSubmit={(name, folder) => workspaceController.submit(dialog.form, name, folder)}
+        />
+      ) : dialog?.kind === 'appearance' ? (
+        <AppearanceDialog
+          onClose={closeDialog}
+        />
+      ) : dialog?.kind === 'quick-open' ? (
+        <QuickOpen
+          entries={allEntries}
+          onClose={closeDialog}
+          onOpen={(entry) => {
+            closeDialog()
+            appStore.setState({ manager: false })
+            void workspaceController.open(entry)
+          }}
+        />
+      ) : null}
+    </main>
+  )
 }

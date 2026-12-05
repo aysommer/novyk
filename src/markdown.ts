@@ -8,13 +8,19 @@ import remarkFrontmatter from 'remark-frontmatter'
 export const markdownPlugins = [remarkGfm, remarkFrontmatter]
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkFrontmatter)
 
-/** Markdown AST as returned by the configured remark parser. */
+/**
+ * Markdown AST as returned by the configured remark parser.
+ */
 type Root = ReturnType<typeof parser.parse>
-/** A top-level Markdown AST node. */
+/**
+ * A top-level Markdown AST node.
+ */
 type Node = Root['children'][number]
 
-/** Source range and editability of a single Markdown block. */
-export interface VisualBlock {
+/**
+ * Source range and editability of a single Markdown block.
+ */
+export type VisualBlock = {
   index: number
   start: number
   end: number
@@ -29,27 +35,37 @@ const editableTypes = new Set([
   'delete', 'inlineCode', 'break', 'image', 'link',
 ])
 
-/** A navigable heading and its position in the Markdown source. */
-export interface Heading {
+/**
+ * A navigable heading and its position in the Markdown source.
+ */
+export type Heading = {
   slug: string
   title: string
   depth: number
   offset: number
 }
 
-/** Parses documents and performs source-preserving visual Markdown edits. */
+/**
+ * Parses documents and performs source-preserving visual Markdown edits.
+ */
 export class MarkdownDocument {
-  /** Parses Markdown with frontmatter and GFM support after removing a leading BOM. */
+  /**
+   * Parses Markdown with frontmatter and GFM support after removing a leading BOM.
+   */
   private static parseMarkdown(source: string) {
     return parser.parse(source.replace(/^\uFEFF/, ''))
   }
 
-  /** Omits byte offsets and line numbers when comparing parse trees. */
+  /**
+   * Omits byte offsets and line numbers when comparing parse trees.
+   */
   private static fingerprint(nodes: Root['children']) {
     return JSON.stringify(nodes, (key, value: unknown) => key === 'position' ? undefined : value)
   }
 
-  /** Checks recursively that a block can be represented by the visual editor. */
+  /**
+   * Checks recursively that a block can be represented by the visual editor.
+   */
   private static canEdit(node: { type: string; children?: readonly unknown[]; value?: unknown }): boolean {
     if (!editableTypes.has(node.type)) return false
     if (node.type === 'text' && typeof node.value === 'string' &&
@@ -59,7 +75,9 @@ export class MarkdownDocument {
     )
   }
 
-  /** Returns all source spans with offsets into the original string. */
+  /**
+   * Returns all source spans with offsets into the original string.
+   */
   static visualBlocks(source: string): VisualBlock[] {
     const offset = Number(source.startsWith('\uFEFF'))
     return MarkdownDocument.parseMarkdown(source).children.flatMap((node, index) => {
@@ -74,17 +92,23 @@ export class MarkdownDocument {
     })
   }
 
-  /** Checks whether two source strings parse to the same Markdown structure. */
+  /**
+   * Checks whether two source strings parse to the same Markdown structure.
+   */
   static sameMarkdown(before: string, after: string) {
     return MarkdownDocument.fingerprint(MarkdownDocument.parseMarkdown(before).children) === MarkdownDocument.fingerprint(MarkdownDocument.parseMarkdown(after).children)
   }
 
-  /** Returns CRLF only when every line break uses CRLF. */
+  /**
+   * Returns CRLF only when every line break uses CRLF.
+   */
   private static preferredEol(source: string) {
     return source.includes('\r\n') && !source.replaceAll('\r\n', '').includes('\n') ? '\r\n' : '\n'
   }
 
-  /** Reparses the edited document to check that adjacent blocks still match. */
+  /**
+   * Reparses the edited document to check that adjacent blocks still match.
+   */
   private static verifyChange(next: string, expected: Root['children']) {
     if (MarkdownDocument.fingerprint(MarkdownDocument.parseMarkdown(next).children) !== MarkdownDocument.fingerprint(expected)) {
       throw new Error('This change would alter neighboring Markdown. Use Source mode for this change.')
@@ -92,7 +116,9 @@ export class MarkdownDocument {
     return next
   }
 
-  /** Replaces one editable source range after checking its neighbors. */
+  /**
+   * Replaces one editable source range after checking its neighbors.
+   */
   static replaceVisualBlock(source: string, index: number, markdown: string) {
     const block = MarkdownDocument.visualBlocks(source)[index]
     if (!block?.editable) throw new Error('Edit this block in Source mode.')
@@ -106,7 +132,9 @@ export class MarkdownDocument {
     return MarkdownDocument.verifyChange(source.slice(0, block.start) + replacement + source.slice(block.end), expected)
   }
 
-  /** Inserts one supported block at a verified source boundary. */
+  /**
+   * Inserts one supported block at a verified source boundary.
+   */
   static insertVisualBlock(source: string, after: number, markdown: string) {
     const blocks = MarkdownDocument.visualBlocks(source)
     if (after < -1 || after >= blocks.length) throw new Error('The insertion point changed.')
@@ -124,11 +152,15 @@ export class MarkdownDocument {
     return MarkdownDocument.verifyChange(before + prefix + replacement + suffix + rest, expected)
   }
 
-  /** Uses GitHub-style slugs and numbers repeated headings. */
+  /**
+   * Uses GitHub-style slugs and numbers repeated headings.
+   */
   static outline(source: string): Heading[] {
     const slugger = new GithubSlugger()
     const headings: Heading[] = []
-    /** Appends headings in source order, including nested headings. */
+    /**
+     * Appends headings in source order, including nested headings.
+     */
     function visit(node: Node | Root) {
       if (node.type === 'heading' && node.position?.start.offset !== undefined) {
         const title = toString(node)
@@ -141,9 +173,13 @@ export class MarkdownDocument {
   }
 }
 
-/** Resolves Markdown destinations without allowing paths to escape their workspace. */
+/**
+ * Resolves Markdown destinations without allowing paths to escape their workspace.
+ */
 export class MarkdownLinks {
-  /** Returns a safe heading, external URL, relative document, or attachment target. */
+  /**
+   * Returns a safe heading, external URL, relative document, or attachment target.
+   */
   static resolve(current: string, href: string) {
     if (/^(https?:|mailto:)/i.test(href)) return { kind: 'external' as const, href }
     if (/^[/\\]|^[\w+.-]+:/.test(href)) return null

@@ -16,7 +16,9 @@ const smoke = process.argv.includes('--prototype-smoke')
 const smokeFixture = path.join(__dirname, '..', 'fixtures', 'prototype.md')
 let window: BrowserWindow | null = null
 
-/** Maps filesystem failures to user-visible messages. */
+/**
+ * Maps filesystem failures to user-visible messages.
+ */
 function readableError(error: unknown) {
   if (WorkspaceFiles.hasCode(error, 'EACCES', 'EPERM', 'EROFS')) return 'Permission denied. Check access to this file or folder.'
   if (WorkspaceFiles.hasCode(error, 'ENOENT', 'ENOTDIR')) return 'The file or folder is no longer available.'
@@ -27,7 +29,9 @@ function readableError(error: unknown) {
   return error instanceof Error ? error.message : 'The desktop operation failed.'
 }
 
-/** Creates two disposable projects, one with enough rows to exercise virtualization. */
+/**
+ * Creates two disposable projects, one with enough rows to exercise virtualization.
+ */
 async function prepareSmokeProjects(temporary: string, workspaces: Workspaces) {
   const project = path.join(temporary, 'Smoke workspace')
   const second = path.join(temporary, 'Second workspace')
@@ -48,7 +52,9 @@ async function prepareSmokeProjects(temporary: string, workspaces: Workspaces) {
   return source
 }
 
-/** Creates the secured Electron window and starts its workspace and IPC lifecycle. */
+/**
+ * Creates the secured Electron window and starts its workspace and IPC lifecycle.
+ */
 async function openWindow() {
   const temporary = smoke ? await mkdtemp(path.join(app.getPath('temp'), 'novyk-smoke-')) : null
   const view = new BrowserWindow({
@@ -107,7 +113,9 @@ async function openWindow() {
   view.webContents.session.webRequest.onBeforeRequest((details, callback) => {
     callback({ cancel: /^(https?|wss?):/i.test(details.url) })
   })
-  /** Builds a native menu callback that notifies the current renderer. */
+  /**
+   * Builds a native menu callback that notifies the current renderer.
+   */
   const menuAction = (action: MenuAction) => () => {
     if (!view.isDestroyed()) view.webContents.send(menuChannel, action)
   }
@@ -278,7 +286,9 @@ async function openWindow() {
   if (smoke) app.exit(0)
 }
 
-/** Logs a startup or smoke-test failure and exits with an error code. */
+/**
+ * Logs a startup or smoke-test failure and exits with an error code.
+ */
 function reportFailure(error: unknown) {
   console.error(error)
   app.exit(1)

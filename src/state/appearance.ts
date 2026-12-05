@@ -2,8 +2,10 @@ export const themes = ['system', 'light', 'dark'] as const
 export const widths = ['narrow', 'comfortable', 'wide'] as const
 export const sizes = [14, 16, 18, 20] as const
 
-/** User preferences shared by the toolbar, sidebar, and document reader. */
-export interface Appearance {
+/**
+ * User preferences shared by the toolbar, sidebar, and document reader.
+ */
+export type Appearance = {
   theme: typeof themes[number]
   width: typeof widths[number]
   size: typeof sizes[number]
@@ -14,9 +16,13 @@ export interface Appearance {
 const defaults: Appearance = { theme: 'system', width: 'comfortable', size: 16, sidebar: true, outline: true }
 const storageKey = 'novyk.appearance'
 
-/** Loads and persists renderer appearance preferences with defaults for missing fields. */
+/**
+ * Loads and persists renderer appearance preferences with defaults for missing fields.
+ */
 export class AppearancePreferences {
-  /** Reads the last valid settings, tolerating corrupt or unavailable local storage. */
+  /**
+   * Reads the last valid settings, tolerating corrupt or unavailable local storage.
+   */
   static load(storage?: Storage): Appearance {
     try {
       const current = JSON.parse(storage?.getItem(storageKey) ?? '{}') as Partial<Appearance>
@@ -30,7 +36,9 @@ export class AppearancePreferences {
     } catch { return defaults }
   }
 
-  /** Saves appearance for later launches when the renderer has storage access. */
+  /**
+   * Saves appearance for later launches when the renderer has storage access.
+   */
   static save(storage: Storage, settings: Appearance) {
     try { storage.setItem(storageKey, JSON.stringify(settings)) } catch {}
   }
