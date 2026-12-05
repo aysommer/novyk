@@ -1,7 +1,10 @@
 import { Checkbox } from '@base-ui/react/checkbox'
-import { Check } from 'lucide-react'
-import { useApp, type PanelForm } from '../../state/app-store'
+import { Check, ChevronRight, Folder } from 'lucide-react'
+import { appStore, useApp, type PanelForm } from '../../state/app-store'
 import { workspaceController } from '../../state/workspace-controller'
+import { ProjectActions } from './ProjectActions'
+
+const openedDate = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' })
 
 /** Opens project editing dialogs from the recent-project list. */
 interface ProjectListProps { onForm: (form: PanelForm) => void }
@@ -12,23 +15,25 @@ export function ProjectList({ onForm }: ProjectListProps) {
   const busy = useApp((state) => state.busy)
   return <div className="projects">
     {workspace?.projects.length === 0 && <p className="hint">No recent projects.</p>}
-    {workspace?.projects.map((project) => <article key={project.id} className="project-card">
-      <div>
-        <strong>{project.name}</strong>
-        <div className="path">{project.root}</div>
-        {!project.available && <span className="hint">Folder unavailable</span>}
-      </div>
-      <div className="tools">
-        <button disabled={busy || !project.available || workspace.active?.projectId === project.id}
-          onClick={() => { void workspaceController.activate(project.id) }}>Open</button>
-        <button disabled={busy} onClick={() => onForm({ kind: 'rename-project', project })}>Rename label</button>
-        <button disabled={busy || !project.available}
-          onClick={() => { void workspaceController.projectAction('revealProject', project) }}>Show folder</button>
-        {!project.available && <button disabled={busy || workspace.active?.projectId === project.id}
-          onClick={() => { void workspaceController.projectAction('locateProject', project) }}>Locate</button>}
-        <button disabled={busy} onClick={() => { void workspaceController.projectAction('removeProject', project) }}>Remove</button>
-      </div>
-    </article>)}
+    {Boolean(workspace?.projects.length) && <div className="project-registry">
+      <div className="project-list-header" aria-hidden="true"><span>Project</span><span>Folder</span><span>Last opened</span></div>
+      {workspace?.projects.map((project) => {
+        const active = workspace.active?.projectId === project.id
+        return <article key={project.id} className="project-card" data-active={active}>
+          <div className="project-identity"><span className="project-mark"><Folder /></span><strong>{project.name}</strong></div>
+          <div className="path" title={project.root}>{project.root}</div>
+          <span className="project-date">{project.available ? openedDate.format(project.openedAt) : 'Unavailable'}</span>
+          <div className="project-controls">
+            <button className="icon-button" aria-label={'Open ' + project.name} title="Open project" disabled={busy || !project.available}
+              onClick={() => {
+                if (active) appStore.setState({ manager: false })
+                else void workspaceController.activate(project.id)
+              }}><ChevronRight /></button>
+            <ProjectActions project={project} active={active} busy={busy} onForm={onForm} />
+          </div>
+        </article>
+      })}
+    </div>}
     <label className="setting">
       <Checkbox.Root className="restore-checkbox" aria-label="Restore the last project at startup" checked={workspace?.restore ?? false}
         disabled={busy || !workspace} onCheckedChange={(value) => { void workspaceController.setRestore(value) }}>

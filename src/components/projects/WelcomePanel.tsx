@@ -1,4 +1,4 @@
-import { BookOpen, FilePlus2, FolderOpen, FolderPlus, Search } from 'lucide-react'
+import { BookOpen, FilePlus2, Search } from 'lucide-react'
 import { useApp, type PanelForm } from '../../state/app-store'
 import { workspaceController } from '../../state/workspace-controller'
 import { ProjectList } from './ProjectList'
@@ -18,15 +18,16 @@ export function WelcomePanel({ onForm, onQuickOpen }: WelcomePanelProps) {
   const busy = useApp((state) => state.busy)
   const entries = useApp((state) => state.workspace?.entries)
   const selected = useApp((state) => state.selected)
-  if (!active || manager) return <div className="welcome">
-    <div className="welcome-mark"><FolderOpen aria-hidden="true" /></div>
-    <h1>{active ? 'Manage projects' : 'Your knowledge base'}</h1>
-    {!active && <p className="welcome-copy">Open a folder to read and edit its Markdown files, or pick up a recent project below.</p>}
-    {!active && <div className="welcome-actions">
-      <button className="apply" disabled={busy}
-        onClick={() => { void workspaceController.workspaceAction('openFolder') }}><FolderOpen />Open folder</button>
-      <button disabled={busy} onClick={() => onForm({ kind: 'new-project' })}><FolderPlus />Create project</button>
-    </div>}
+  if (!active || manager) return <div className="welcome projects-page">
+    <div className="projects-header">
+      <h1>Projects</h1>
+      <div className="welcome-actions">
+        <button disabled={busy} onClick={() => onForm({ kind: 'new-project' })}>Create project</button>
+        <button className="apply" disabled={busy}
+          onClick={() => { void workspaceController.workspaceAction('openFolder') }}>Open folder</button>
+      </div>
+    </div>
+    <p className="welcome-copy">Your local folders and recently opened workspaces.</p>
     <h2>Recent projects</h2>
     <ProjectList onForm={onForm} />
   </div>

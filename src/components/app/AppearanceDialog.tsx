@@ -25,9 +25,9 @@ export function AppearanceDialog({ onClose }: AppearanceDialogProps) {
     appStore.setState((state) => ({ settings: { ...state.settings, ...patch } }))
   }
 
-  return <Modal label="Appearance" className="settings-dialog" onClose={onClose}>
+  return <Modal label="Settings" className="settings-dialog" onClose={onClose}>
     <div className="dialog-heading">
-      <h2>Appearance</h2>
+      <h2>Settings</h2>
       <button className="icon-button" aria-label="Close settings" onClick={onClose}><X /></button>
     </div>
     <div className="settings-row">

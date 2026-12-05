@@ -26,17 +26,18 @@ export function Toolbar({ onAppearance }: ToolbarProps) {
   const settings = useApp((state) => state.settings)
   const readerSource = useApp((state) => state.mode === 'read' ? state.source : '')
   const haveOutline = useMemo(() => MarkdownDocument.outline(readerSource).length > 0, [readerSource])
-  return <header className="toolbar">
+  if ((!active || manager) && settings.sidebar) return null
+  const projectScreen = !active || manager
+  return <header className={projectScreen ? "toolbar toolbar-compact" : "toolbar"}>
     {!settings.sidebar && <button className="icon-button" aria-label="Expand sidebar" title="Expand sidebar"
       onClick={() => appStore.setState({ settings: { ...settings, sidebar: true } })}><PanelLeft /></button>}
-    <div className="breadcrumb" aria-label="Document path">
+    {!projectScreen && <div className="breadcrumb" aria-label="Document path">
       {active && <button className="breadcrumb-project" disabled={busy}
         onClick={() => appStore.setState({ manager: !manager })}>{active.title}</button>}
       {path?.split('/').map((part, index, parts) => <span key={index} className={index === parts.length - 1 ? 'current' : ''}>
         <ChevronRight aria-hidden="true" />{part}
       </span>)}
-      {!active && <span className="current">Projects</span>}
-    </div>
+    </div>}
     {path && !manager && <>
       <ChoiceGroup label="Document mode" className="mode-tabs" value={mode} items={modeChoices} disabled={busy}
         onChange={(value) => workspaceController.selectMode(value)} />
@@ -47,6 +48,6 @@ export function Toolbar({ onAppearance }: ToolbarProps) {
       {mode === 'read' && haveOutline && <button className="icon-button" aria-label="Toggle outline" aria-pressed={settings.outline}
         title="Toggle outline" onClick={() => appStore.setState({ settings: { ...settings, outline: !settings.outline } })}><ListTree /></button>}
     </>}
-    {!settings.sidebar && <button className="icon-button" aria-label="Appearance" title="Appearance" onClick={onAppearance}><Settings2 /></button>}
+    {!settings.sidebar && <button className="icon-button" aria-label="Settings" title="Settings" onClick={onAppearance}><Settings2 /></button>}
   </header>
 }

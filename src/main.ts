@@ -182,7 +182,7 @@ async function openWindow() {
           await waitFor('undo completed', () => document.querySelector('[role=status]')?.textContent === 'Saved')
           // Simulate ordinary key navigation within the open app.
           const press = (target, key) => target.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }))
-          const appearance = button('Appearance')
+          const appearance = button('Settings')
           appearance.focus()
           appearance.click()
           await waitFor('appearance dialog', () => document.querySelector('.settings-dialog[role="dialog"]'))
@@ -233,7 +233,7 @@ async function openWindow() {
                 item.querySelector('strong')?.textContent === name)?.querySelector('button'))
             project.click()
             await waitFor(name + ' project restored', () =>
-              document.querySelector('.project-switch span')?.textContent === name &&
+              document.querySelector('.project-switch .project-name')?.textContent === name &&
               !document.querySelector('.project-card'))
           }
           await activate('Second workspace')
