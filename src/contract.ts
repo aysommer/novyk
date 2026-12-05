@@ -1,9 +1,11 @@
 import type { DesktopCommands } from './desktop-api'
+import type { AiStatus } from './search/types'
 
 export const desktopChannel = 'novyk:desktop'
 export const changedChannel = 'novyk:workspace-changed'
 export const closeChannel = 'novyk:close-requested'
 export const menuChannel = 'novyk:file-menu'
+export const aiStatusChannel = 'novyk:ai-status'
 /**
  * Commands sent to the renderer from the native File menu.
  */
@@ -42,4 +44,8 @@ export type DesktopApi = {
    * Subscribes to commands selected through the native File menu.
    */
   onMenu(listener: (action: MenuAction) => void): () => void
+  /**
+   * Subscribes to AI process and indexing state for the current project.
+   */
+  onAiStatus(listener: (state: AiStatus) => void): () => void
 }

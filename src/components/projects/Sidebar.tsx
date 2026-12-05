@@ -9,7 +9,6 @@ import {
   Folders,
   PanelLeft,
   RefreshCw,
-  Search,
   Settings2,
   X,
 } from 'lucide-react'
@@ -18,7 +17,6 @@ import { appStore, useApp, type PanelForm } from '../../state/app-store'
 import { workspaceController } from '../../state/workspace-controller'
 import { Navigation } from '../../shared/Navigation'
 import { FileTree } from './FileTree'
-import { FileActionsMenu } from './FileActionsMenu'
 
 /**
  * Dialog actions that belong to the shell rather than the sidebar.
@@ -28,10 +26,6 @@ type SidebarProps = {
    * Opens application settings.
    */
   onAppearance: () => void
-  /**
-   * Opens the file finder.
-   */
-  onQuickOpen: () => void
   /**
    * Opens the editor dialog for the requested operation.
    */
@@ -43,7 +37,6 @@ type SidebarProps = {
  */
 export function Sidebar({
   onAppearance,
-  onQuickOpen,
   onForm,
 }: SidebarProps) {
   const workspace = useApp((state) => state.workspace)
@@ -172,13 +165,6 @@ export function Sidebar({
           <div
             className="sidebar-tree"
           >
-            <Button
-              className="quick-link"
-              onClick={onQuickOpen}
-            >
-              <Search />
-              Find a file<kbd>Ctrl K</kbd>
-            </Button>
             <div
               className="tree-toolbar"
             >
@@ -224,8 +210,13 @@ export function Sidebar({
                   expanded={expanded}
                   selected={selected}
                   activeDocument={activeDocument}
+                  busy={busy}
                   onSelect={(entry) => {
                     void workspaceController.open(entry)
+                  }}
+                  onMove={(entry) => onForm({ kind: 'move-entry', entry })}
+                  onDelete={(entry) => {
+                    void workspaceController.removeEntry(entry)
                   }}
                 />
               </div>
@@ -236,15 +227,7 @@ export function Sidebar({
                 No Markdown files found.
               </p>
             )}
-            {selectedEntry ? (
-              <FileActionsMenu
-                disabled={busy}
-                onMove={() => onForm({ kind: 'move-entry', entry: selectedEntry })}
-                onDelete={() => {
-                  void workspaceController.removeEntry(selectedEntry)
-                }}
-              />
-            ) : null}
+
           </div>
         ) : null}
       </aside>

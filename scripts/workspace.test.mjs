@@ -4,6 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { test } from 'node:test'
 import { Workspaces } from '../src/workspace.ts'
+import { SearchDictionary } from '../src/search/SearchDictionary.ts'
 
 async function setup(t, notify = () => {}) {
   const temp = await mkdtemp(path.join(os.tmpdir(), 'novyk-workspace-'))
@@ -25,7 +26,7 @@ test('project search ranks saved English and Russian words and stays within the 
   await mkdir(other)
   const russian = '\u0415\u043b\u043a\u0430'
   const accented = '\u0451\u043b\u043a\u0430'
-  const source = '# Guide\n\n' + accented + ' indexing indexing for local notes.'
+  const source = '# Guide\n\n' + accented + ' **indexing** [indexing](https://example.test) for local notes.'
   await writeFile(path.join(root, 'guide.md'), source)
   await writeFile(path.join(root, 'reference.markdown'), russian + ' indexing once.')
   await writeFile(path.join(root, 'short.md'), 'reindexing ' + russian)
@@ -42,6 +43,9 @@ test('project search ranks saved English and Russian words and stays within the 
   const hits = await workspaces.searchProject(token, 'INDEXING ' + russian)
   assert.deepEqual(hits.map(({ entry }) => entry.path), ['guide.md', 'reference.markdown'])
   assert.ok(hits[0].excerpt.includes(accented + ' indexing'))
+  assert.equal(hits[0].title, 'Guide')
+  assert.equal(hits[0].anchor, 'guide')
+  assert.doesNotMatch(hits[0].excerpt, /\*\*|https:/)
   assert.deepEqual(await workspaces.searchProject(token, 'indexing missing'), [])
   assert.deepEqual(await workspaces.searchProject(token, '?!'), [])
   await assert.rejects(() => workspaces.searchProject(token, 'a'.repeat(257)), /query is too long/)
@@ -53,6 +57,14 @@ test('project search ranks saved English and Russian words and stays within the 
   await workspaces.openFile(unrelated)
   const standalone = (await workspaces.snapshot()).active.token
   await assert.rejects(() => workspaces.searchProject(standalone, russian), /Open a folder/)
+})
+
+test('project synonyms expand whole phrases in either direction', () => {
+  const dictionary = new SearchDictionary([['SSO', 'single sign-on'], ['VPN', 'virtual private network']])
+  assert.deepEqual(dictionary.expand('reset sso access', 256), ['reset single sign-on access'])
+  assert.deepEqual(dictionary.expand('reset SINGLE SIGN-ON access', 256), ['reset SSO access'])
+  assert.deepEqual(dictionary.expand('lesson', 256), [])
+  assert.throws(() => new SearchDictionary({ SSO: 'single sign-on' }), /synonym groups/)
 })
 
 test('project search refreshes after saves, external edits, moves and deletion', { timeout: 5000 }, async (t) => {

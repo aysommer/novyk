@@ -10,6 +10,10 @@ export type MenuItem = {
    */
   label: string
   /**
+   * Optional icon displayed next to the command label.
+   */
+  icon?: ReactNode
+  /**
    * Prevents this command from being selected.
    */
   disabled?: boolean
@@ -85,6 +89,7 @@ export function Menu({
                 disabled={item.disabled}
                 onClick={item.onSelect}
               >
+                {item.icon}
                 {item.label}
               </BaseMenu.Item>
             ))}

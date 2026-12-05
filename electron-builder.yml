@@ -5,11 +5,32 @@ directories:
 files:
   - dist/**
   - fixtures/prototype.md
-  - '!node_modules/**'
+  - '!models{,/**}'
+  - '!release{,/**}'
+asarUnpack:
+  - '**/node_modules/onnxruntime-node/bin/**'
+  - '**/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.{mjs,wasm}'
+  - '**/node_modules/onnxruntime-web/dist/ort.node.min.{mjs,js}'
 mac:
   target:
     - dmg
+  files:
+    - dist/**
+    - fixtures/prototype.md
+    - '!**/onnxruntime-node/bin/napi-v6/{linux,win32}/**'
 win:
   target:
     - nsis
+  files:
+    - dist/**
+    - fixtures/prototype.md
+    - '!**/onnxruntime-node/bin/napi-v6/{darwin,linux}/**'
+    - '!**/node_modules/onnxruntime-web/**'
   signAndEditExecutable: false
+linux:
+  files:
+    - dist/**
+    - fixtures/prototype.md
+    - '!**/onnxruntime-node/bin/napi-v6/{darwin,win32}/**'
+    - '!**/onnxruntime-node/bin/**/libonnxruntime_providers_{cuda,tensorrt}.so'
+    - '!**/node_modules/onnxruntime-web/**'

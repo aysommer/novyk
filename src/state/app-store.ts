@@ -4,6 +4,7 @@ import type { CommandResult } from '../contract'
 import type { DocumentData, Entry } from '../workspace'
 import type { Mode } from '../components/editor/types'
 import { AppearancePreferences, type Appearance } from './appearance.ts'
+import type { AiStatus } from '../search/types'
 
 /**
  * Workspace snapshot returned by the desktop process.
@@ -45,6 +46,7 @@ export type AppState = {
   documentScroll: number
   documentScrollRequest: number
   treeScroll: number
+  ai: AiStatus
 }
 
 /**
@@ -56,6 +58,7 @@ export function createAppStore(storage?: Storage) {
     manager: false, visualPending: false, conflict: null, error: '', busy: false, note: '',
     targetHeading: null, settings: AppearancePreferences.load(storage), documentScroll: 0,
     documentScrollRequest: 0, treeScroll: 0,
+    ai: { phase: 'off' },
   }))
 }
 

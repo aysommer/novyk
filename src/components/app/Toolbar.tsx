@@ -8,6 +8,7 @@ import {
   PanelLeft,
   PencilLine,
   Save,
+  Search,
   Settings2,
 } from 'lucide-react'
 import { useMemo } from 'react'
@@ -41,6 +42,10 @@ type ToolbarProps = {
    * Opens application settings.
    */
   onAppearance: () => void
+  /**
+   * Opens the shared project search from any workspace view.
+   */
+  onSearch: () => void
 }
 
 /**
@@ -48,6 +53,7 @@ type ToolbarProps = {
  */
 export function Toolbar({
   onAppearance,
+  onSearch,
 }: ToolbarProps) {
   const active = useApp((state) => state.workspace?.active)
   const path = useApp((state) => state.document?.path)
@@ -60,7 +66,7 @@ export function Toolbar({
   const haveOutline = useMemo(() => MarkdownDocument.outline(readerSource).length > 0, [readerSource])
   const projectScreen = !active || manager
   return (
-    !projectScreen || !settings.sidebar ? (
+    !projectScreen || !settings.sidebar || active?.projectId ? (
       <header
         className={projectScreen ? 'toolbar toolbar-compact' : 'toolbar'}
       >
@@ -151,6 +157,19 @@ export function Toolbar({
               </Button>
             ) : null}
           </>
+        ) : null}
+        {active?.projectId ? (
+          <Button
+            variant="icon"
+            className="global-search"
+            aria-label="Search project"
+            aria-keyshortcuts="Control+K Meta+K"
+            title="Search project"
+            disabled={busy}
+            onClick={onSearch}
+          >
+            <Search />
+          </Button>
         ) : null}
         {!settings.sidebar ? (
           <Button

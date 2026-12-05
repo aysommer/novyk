@@ -1,7 +1,7 @@
-import { constants } from 'node:fs'
-import { lstat, open, realpath } from 'node:fs/promises'
 import { Navigation } from '../shared/Navigation.ts'
-import { WorkspaceFiles } from '../shared/WorkspaceFiles.ts'
+import { SearchDocuments } from './SearchDocuments.ts'
+import { SearchText } from './SearchText.ts'
+import { MarkdownDocument, type SearchSection } from '../markdown.ts'
 import type { Entry } from '../workspace'
 
 import type { SearchHit } from './types'
@@ -19,13 +19,8 @@ type IndexedFile = {
   stamp: string
   source: string
   terms: Map<string, Term>
+  sections?: SearchSection[]
 }
-
-const word = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu
-const decode = new TextDecoder('utf-8', { fatal: true })
-const flags = process.platform === 'win32'
-  ? constants.O_RDONLY
-  : constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK
 
 /**
  * Maintains an in-memory term index for one workspace session.
@@ -61,7 +56,7 @@ export class ProjectSearchIndex {
    * Finds files containing every query word and ranks them by term frequency.
    */
   async search(query: string): Promise<SearchHit[]> {
-    const terms = [...new Set([...query.matchAll(word)].map(([text]) => ProjectSearchIndex.normalize(text)))]
+    const terms = [...new Set([...SearchText.words(query)].map(([text]) => SearchText.normalize(text)))]
     if (!terms.length) return []
 
     while (this.indexed !== this.generation) {
@@ -90,7 +85,16 @@ export class ProjectSearchIndex {
     return matches.sort((a, b) => b.score - a.score || a.relative.localeCompare(b.relative, undefined, { numeric: true }))
       .map(({ relative, offset }) => {
         const file = this.files.get(relative)!
-        return { entry: file.entry, excerpt: ProjectSearchIndex.excerpt(file.source, offset) }
+        file.sections ??= MarkdownDocument.searchSections(file.source)
+        const title = file.sections.find((section) => section.title)?.title
+        const nextSection = file.sections.findIndex((section) => section.offset > offset)
+        const section = nextSection === 0 ? undefined : file.sections.at(nextSection < 0 ? -1 : nextSection - 1)
+        const text = section?.text || section?.title || ''
+        const match = [...SearchText.words(text)].find(([word]) => terms.includes(SearchText.normalize(word)))
+        return {
+          entry: file.entry, title, section: section?.title || undefined, anchor: section?.anchor,
+          excerpt: ProjectSearchIndex.excerpt(text, match?.index ?? 0),
+        }
       })
   }
 
@@ -133,39 +137,22 @@ export class ProjectSearchIndex {
   private async read(entry: Entry): Promise<IndexedFile | null> {
     try {
       const file = await this.resolve(entry.path)
-      const stats = await lstat(file, { bigint: true })
-      if (!stats.isFile()) return null
-      const stamp = [stats.dev, stats.ino, stats.size, stats.mtimeNs, stats.ctimeNs].join(':')
       const previous = this.files.get(entry.path)
-      if (previous?.stamp === stamp) return previous
-
-      const handle = await open(file, flags)
-      try {
-        const opened = await handle.stat({ bigint: true })
-        if (!opened.isFile() || opened.ino !== stats.ino || opened.dev !== stats.dev ||
-            !WorkspaceFiles.samePath(file, await realpath(file))) return null
-        const source = decode.decode(await handle.readFile())
-        const terms = new Map<string, Term>()
-        for (const match of source.matchAll(word)) {
-          const key = ProjectSearchIndex.normalize(match[0])
-          const term = terms.get(key)
-          if (term) term.count++
-          else terms.set(key, { offset: match.index, count: 1 })
-        }
-        return { entry, stamp, source, terms }
-      } finally {
-        await handle.close()
+      const document = await SearchDocuments.read(file, previous?.stamp)
+      if (!document) return null
+      if (document.cached) return previous ?? null
+      const { source, stamp } = document
+      const terms = new Map<string, Term>()
+      for (const match of SearchText.words(source)) {
+        const key = SearchText.normalize(match[0])
+        const term = terms.get(key)
+        if (term) term.count++
+        else terms.set(key, { offset: match.index, count: 1 })
       }
+      return { entry, stamp, source, terms }
     } catch {
       return null
     }
-  }
-
-  /**
-   * Folds case and accepts both forms of the Russian letter yo.
-   */
-  private static normalize(value: string) {
-    return value.normalize('NFC').toLowerCase().replaceAll('\u0451', '\u0435')
   }
 
   /**

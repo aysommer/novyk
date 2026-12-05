@@ -266,7 +266,10 @@ export class WorkspaceController {
         return
       }
       if (state.document?.path === entry.path) {
-        if (heading !== undefined) this.store.setState({ targetHeading: heading })
+        if (heading !== undefined) {
+          this.selectMode('read')
+          if (this.store.getState().mode === 'read') this.store.setState({ targetHeading: heading })
+        }
         return
       }
       if (!await this.protect(state)) return

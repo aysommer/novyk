@@ -3,6 +3,8 @@ import { open, readdir } from 'node:fs/promises'
 import path from 'node:path'
 import { type Workspaces } from './workspace'
 import { WorkspaceFiles } from './shared/WorkspaceFiles'
+import type { ProjectAiSearch } from './search/ProjectAiSearch'
+import type { AiSearchMode } from './search/types'
 
 /**
  * Validates a string argument from the renderer.
@@ -29,6 +31,10 @@ const scroll = (value: unknown): value is number =>
  * Accepts the allowed file-tree entry kinds.
  */
 const entryKind = (value: unknown): value is 'folder' | 'file' => value === 'folder' || value === 'file'
+/**
+ * Accepts the two ranking modes implemented by the AI process.
+ */
+const aiMode = (value: unknown): value is AiSearchMode => value === 'semantic' || value === 'hybrid'
 const imageTypes = new Map([
   ['.png', 'image/png'], ['.jpg', 'image/jpeg'], ['.jpeg', 'image/jpeg'], ['.gif', 'image/gif'],
   ['.webp', 'image/webp'], ['.avif', 'image/avif'], ['.bmp', 'image/bmp'],
@@ -63,7 +69,7 @@ function command<Args extends unknown[], Result>(
 /**
  * Creates the commands exposed by the preload bridge.
  */
-export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, close: () => void) {
+export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, close: () => void, ai: ProjectAiSearch) {
   /**
    * Reads the current workspace and registry snapshot.
    */
@@ -147,6 +153,26 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
     ),
     read: command([string, string], (token, relative) => workspaces.currentDocument(token, relative)),
     searchProject: command([string, string], (token, query) => workspaces.searchProject(token, query)),
+    searchAi: command([string, string, aiMode], (token, query, mode) => ai.search(token, query, mode)),
+    startAi: command([string], (token) => ai.start(token)),
+    stopAi: command([string], (token) => {
+      workspaces.searchScope(token)
+      return ai.stop()
+    }),
+    rebuildAi: command([string], (token) => ai.rebuild(token)),
+    clearAi: command([string], (token) => ai.clear(token)),
+    chooseAiModel: command([string], async (token) => {
+      workspaces.searchScope(token)
+      const folder = await pickFolder('Choose the multilingual-e5-small model folder')
+      if (folder) await ai.selectModel(token, folder)
+    }),
+    importAiDictionary: command([string], async (token) => {
+      workspaces.searchScope(token)
+      const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+        title: 'Import project synonyms', properties: ['openFile'], filters: [{ name: 'JSON', extensions: ['json'] }],
+      })
+      if (!canceled && filePaths[0]) await ai.importDictionary(token, filePaths[0])
+    }),
     image: command([string, string], async (token, relative) => {
       const mime = imageTypes.get(path.extname(relative).toLowerCase())
       if (!mime) return null

@@ -7,14 +7,24 @@ import { FileText, Search, X } from 'lucide-react'
 import { ListNavigation } from '../../shared/ListNavigation'
 import { DesktopErrors } from '../../shared/DesktopErrors'
 import { desktop } from '../../renderer-desktop'
-import { searchQueryLimit, type SearchHit } from '../../search/types'
+import { searchQueryLimit, type AiSearchMode, type AiStatus, type SearchHit } from '../../search/types'
 import type { Entry } from '../../workspace'
 import { Modal } from '../../controls/dialog'
+import { useApp } from '../../state/app-store'
+import { AiSearchControls } from './AiSearchControls'
+import { SearchHighlight } from './SearchHighlight'
+import { SearchText } from '../../search/SearchText'
 
-const modes = [
+const basicModes = [
   { value: 'files', content: 'File names' },
   { value: 'contents', content: 'Contents' },
 ] as const
+const modes = [
+  ...basicModes,
+  { value: 'semantic', content: 'Semantic' },
+  { value: 'hybrid', content: 'Hybrid' },
+] as const
+const offline: AiStatus = { phase: 'off' }
 
 /**
  * Search mode within the active project's finder.
@@ -24,7 +34,7 @@ type SearchMode = (typeof modes)[number]['value']
 /**
  * Versioned query for a specific file tree and workspace session.
  */
-type SearchRequest = { token: string; query: string; entries: Entry[] }
+type SearchRequest = { token: string; query: string; entries: Entry[]; mode: 'contents' | AiSearchMode }
 
 /**
  * Search outcome associated with the exact request that produced it.
@@ -50,7 +60,7 @@ type QuickOpenProps = {
   /**
    * Opens the selected file.
    */
-  onOpen: (entry: Entry) => void
+  onOpen: (entry: Entry, anchor?: string) => void
   /**
    * Closes the dialog.
    */
@@ -69,23 +79,27 @@ export function QuickOpen({
   const input = useRef<HTMLInputElement>(null)
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
   const id = useId()
-  const [mode, setMode] = useState<SearchMode>('files')
+  const ai = useApp((state) => state.ai.token === token ? state.ai : offline)
+  const ready = ai.phase === 'ready'
+  const [selectedMode, setMode] = useState<SearchMode>(ready ? 'hybrid' : 'files')
+  const mode = !ready && (selectedMode === 'hybrid' || selectedMode === 'semantic') ? 'contents' : selectedMode
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
   const [response, setResponse] = useState<SearchResponse>()
   const term = query.trim()
-  const contents = mode === 'contents'
-  const request = useMemo((): SearchRequest | null => contents && term ? { token, query: term, entries } : null,
-    [contents, token, term, entries])
+  const contents = mode !== 'files'
+  const ranking = mode === 'semantic' || mode === 'hybrid' ? ai : null
+  const request = useMemo((): SearchRequest | null => mode !== 'files' && term ? { token, query: term, entries, mode } : null,
+    [mode, token, term, entries, ranking])
   const currentResponse = response?.request === request ? response : undefined
-  const files = useMemo(() => {
+  const files = useMemo((): SearchHit[] => {
     if (contents) return []
     const pathTerm = term.toLocaleLowerCase()
     return entries.filter((entry) => entry.kind === 'file' && entry.path.toLocaleLowerCase().includes(pathTerm))
       .map((entry) => ({ entry, excerpt: '' }))
   }, [entries, contents, term])
   const results = contents ? currentResponse?.hits ?? [] : files
-  const rowHeight = contents ? 65 : 47
+  const rowHeight = contents ? 81 : 47
   const status = contents && !term ? 'Enter words to search saved Markdown.'
     : request && !currentResponse ? 'Searching project…'
       : currentResponse?.error || (results.length === 0 ? 'No matching files.' : '')
@@ -94,7 +108,10 @@ export function QuickOpen({
     if (!request) return
     let active = true
     const timer = setTimeout(() => {
-      void desktop.call('searchProject', request.token, request.query).then((hits) => {
+      const search = request.mode === 'contents'
+        ? desktop.call('searchProject', request.token, request.query)
+        : desktop.call('searchAi', request.token, request.query, request.mode)
+      void search.then((hits) => {
         if (active) setResponse({ request, hits })
       }, (error) => {
         if (active) setResponse({ request, hits: [], error: DesktopErrors.message(error) })
@@ -147,17 +164,17 @@ export function QuickOpen({
         label="Search mode"
         className="choice-group search-mode"
         value={mode}
-        items={modes}
+        items={ready ? modes : basicModes}
         onChange={(value) => {
           setMode(value)
-          if (value === 'contents') setQuery((text) => text.slice(0, searchQueryLimit))
+          if (value !== 'files') setQuery((text) => text.slice(0, searchQueryLimit))
           resetResults()
         }}
       />
       <form
         onSubmit={(event) => {
           event.preventDefault()
-          if (results[active]) onOpen(results[active].entry)
+          if (results[active]) onOpen(results[active].entry, results[active].anchor)
         }}
       >
         <label>
@@ -209,7 +226,9 @@ export function QuickOpen({
           style={{ height: virtual.getTotalSize(), position: 'relative' }}
         >
           {virtual.getVirtualItems().map((item) => {
-            const { entry, excerpt } = results[item.index]
+            const { entry, title, excerpt, anchor, section } = results[item.index]
+            const folder = entry.path.split('/').slice(0, -1).join(' / ')
+            const context = [folder, section === title ? '' : section].filter(Boolean).join(' · ')
             return (
               <Button
                 key={item.key}
@@ -218,18 +237,35 @@ export function QuickOpen({
                 tabIndex={-1}
                 aria-selected={item.index === active}
                 className="virtual-row"
-                onClick={() => onOpen(entry)}
+                onClick={() => onOpen(entry, anchor)}
                 style={{ height: rowHeight, top: item.start }}
               >
                 <FileText />
                 <span>
-                  <strong>{entry.name}</strong>
-                  <small>{entry.path}</small>
+                  <strong>
+                    <SearchHighlight
+                      text={title || SearchText.stem(entry.name)}
+                      query={contents ? term : SearchText.stem(term)}
+                      literal={!contents}
+                    />
+                  </strong>
+                  {context ? (
+                    <small>
+                      <SearchHighlight
+                        text={context}
+                        query={term}
+                        literal={!contents}
+                      />
+                    </small>
+                  ) : null}
                   {excerpt ? (
                     <small
                       className="search-excerpt"
                     >
-                      {excerpt}
+                      <SearchHighlight
+                        text={excerpt}
+                        query={term}
+                      />
                     </small>
                   ) : null}
                 </span>
@@ -238,6 +274,19 @@ export function QuickOpen({
           })}
         </div>
       </div>
+      <AiSearchControls
+        token={token}
+        status={ai}
+        onStart={() => {
+          setMode('hybrid')
+          setQuery((text) => text.slice(0, searchQueryLimit))
+          resetResults()
+        }}
+        onStop={() => {
+          setMode('contents')
+          resetResults()
+        }}
+      />
     </Modal>
   )
 }

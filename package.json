@@ -2,6 +2,7 @@
   "dependencies": {
     "@base-ui/react": "1.9.0",
     "@codemirror/lang-markdown": "6.5.3",
+    "@huggingface/tokenizers": "0.2.0",
     "@tanstack/react-virtual": "3.14.32",
     "@tiptap/extension-image": "3.35.1",
     "@tiptap/extension-list": "3.35.1",
@@ -13,6 +14,8 @@
     "github-slugger": "2.0.0",
     "lucide-react": "1.87.0",
     "mdast-util-to-string": "4.0.0",
+    "onnxruntime-node": "1.30.0",
+    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "react-markdown": "10.1.0",
@@ -40,10 +43,10 @@
     "test:electron": "electron . --prototype-smoke",
     "test:model": "node scripts/model-check.mjs",
     "package:win": "npm run build && electron-builder --win nsis --x64",
-    "package:mac": "npm run build && electron-builder --mac --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false"
+    "package:mac": "npm run build && electron-builder --mac --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false",
+    "test:ai": "electron . --prototype-ai-smoke"
   },
   "devDependencies": {
-    "@huggingface/transformers": "4.3.2",
     "@types/node": "26.6.11",
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",

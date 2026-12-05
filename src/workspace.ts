@@ -7,6 +7,8 @@ import path from 'node:path'
 import { WorkspaceFiles } from './shared/WorkspaceFiles.ts'
 import { ProjectSearchIndex } from './search/ProjectSearchIndex.ts'
 import { searchQueryLimit } from './search/types.ts'
+import { SearchDocuments } from './search/SearchDocuments.ts'
+import { Navigation } from './shared/Navigation.ts'
 
 /**
  * A registered folder, its display label, and the time it was last opened.
@@ -110,13 +112,15 @@ export class Workspaces {
   private refreshTimer?: ReturnType<typeof setTimeout>
   private readonly storage: string
   private readonly notify: (token: string) => void
+  private readonly onSearchChange?: (token?: string) => void
 
   /**
    * Sets the registry location and the callback for coalesced filesystem events.
    */
-  constructor(storage: string, notify: (token: string) => void) {
+  constructor(storage: string, notify: (token: string) => void, onSearchChange?: (token?: string) => void) {
     this.storage = storage
     this.notify = notify
+    this.onSearchChange = onSearchChange
   }
 
   /**
@@ -349,6 +353,37 @@ export class Workspaces {
   }
 
   /**
+   * Requires a current folder project for search and index operations.
+   */
+  searchScope(token: string) {
+    const scope = this.checkSession(token)
+    if (!('project' in scope)) throw new Error('Open a folder to search its contents.')
+    return scope.project
+  }
+
+  /**
+   * Returns the current project's Markdown entries for vector indexing.
+   */
+  async searchEntries(token: string) {
+    await this.checkedRoot(this.searchScope(token))
+    const entries = await this.tree()
+    this.searchScope(token)
+    return Navigation.rows(entries).map(({ entry }) => entry).filter((entry) => entry.kind === 'file')
+  }
+
+  /**
+   * Reads a verified document for indexing without touching the editor or recent files.
+   */
+  async searchDocument(token: string, relative: string): Promise<DocumentData | null> {
+    this.searchScope(token)
+    const file = await this.documentPath(token, relative)
+    const document = await SearchDocuments.read(file)
+    this.searchScope(token)
+    if (!document || document.cached) return null
+    return { path: relative, name: path.basename(file), source: document.source, revision: WorkspaceFiles.hash(document.bytes) }
+  }
+
+  /**
    * Searches saved Markdown in the active project only.
    */
   async searchProject(token: string, query: string) {
@@ -369,12 +404,14 @@ export class Workspaces {
    */
   invalidateSearch() {
     this.projectSearch?.invalidate()
+    if (this.projectSearch && this.active) this.onSearchChange?.(this.active.token)
   }
 
   /**
    * Replaces the current watcher and starts one for the new scope.
    */
   private setActive(scope: Active['scope'] | undefined) {
+    this.onSearchChange?.()
     clearTimeout(this.refreshTimer)
     this.watcher?.close()
     this.watcher = undefined

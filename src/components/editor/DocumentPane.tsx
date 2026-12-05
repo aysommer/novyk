@@ -49,7 +49,7 @@ export function DocumentPane({
   }, [scrollRequest, manager])
 
   useLayoutEffect(() => {
-    if (targetHeading === null || mode !== 'read' || manager) return
+    if (targetHeading === null || mode !== 'read' || manager || busy) return
     const heading = Array.from(pane.current?.querySelectorAll<HTMLElement>('[data-heading]') ?? []).find(
       (element) => element.dataset.heading === targetHeading,
     )
@@ -61,7 +61,7 @@ export function DocumentPane({
     } else {
       appStore.setState({ targetHeading: null, note: targetHeading ? 'This heading was not found.' : '' })
     }
-  }, [targetHeading, mode, manager, document?.path])
+  }, [targetHeading, mode, manager, busy, document?.path])
 
   /**
    * Routes allowed document, external, and attachment links to the correct handler.
@@ -96,6 +96,7 @@ export function DocumentPane({
           }}
         >
           <div
+            key={mode}
             className="document-inner"
           >
             {mode === 'read' ? (

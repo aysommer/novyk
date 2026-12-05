@@ -102,6 +102,7 @@ export function App() {
       void workspaceController.closeWindow()
     })
     const removeMenu = desktop.onMenu((action) => menuEvent(action))
+    const removeAiStatus = desktop.onAiStatus((ai) => appStore.setState({ ai }))
     /**
      * Passes browser keyboard events to the latest shell shortcut handler.
      */
@@ -111,6 +112,7 @@ export function App() {
       removeChange()
       removeClose()
       removeMenu()
+      removeAiStatus()
       window.removeEventListener('keydown', onKey)
     }
   }, [])
@@ -125,7 +127,6 @@ export function App() {
       {settings.sidebar ? (
         <Sidebar
           onAppearance={showAppearance}
-          onQuickOpen={showFinder}
           onForm={showForm}
         />
       ) : null}
@@ -134,6 +135,7 @@ export function App() {
       >
         <Toolbar
           onAppearance={showAppearance}
+          onSearch={showFinder}
         />
         <Feedback />
         <WelcomePanel
@@ -161,10 +163,10 @@ export function App() {
           token={active.token}
           entries={allEntries}
           onClose={closeDialog}
-          onOpen={(entry) => {
+          onOpen={(entry, anchor) => {
             closeDialog()
             appStore.setState({ manager: false })
-            void workspaceController.open(entry)
+            void workspaceController.open(entry, anchor)
           }}
         />
       ) : null}

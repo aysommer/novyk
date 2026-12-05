@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron'
-import { changedChannel, closeChannel, desktopChannel, menuChannel, type DesktopApi, type MenuAction } from './contract'
+import { aiStatusChannel, changedChannel, closeChannel, desktopChannel, menuChannel, type DesktopApi, type MenuAction } from './contract'
+import type { AiStatus } from './search/types'
 
 const api: DesktopApi = {
   /**
@@ -38,6 +39,17 @@ const api: DesktopApi = {
     const receive = (_event: unknown, action: MenuAction) => listener(action)
     ipcRenderer.on(menuChannel, receive)
     return () => { ipcRenderer.removeListener(menuChannel, receive) }
+  },
+  /**
+   * Relays worker state without exposing Electron events.
+   */
+  onAiStatus(listener) {
+    /**
+     * Drops the privileged IPC event before calling the renderer listener.
+     */
+    const receive = (_event: unknown, state: AiStatus) => listener(state)
+    ipcRenderer.on(aiStatusChannel, receive)
+    return () => { ipcRenderer.removeListener(aiStatusChannel, receive) }
   },
 }
 

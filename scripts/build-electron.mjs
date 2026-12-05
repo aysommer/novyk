@@ -1,11 +1,15 @@
 import { build } from 'esbuild'
 
 await build({
-  entryPoints: ['src/main.ts', 'src/preload.ts'],
+  entryPoints: {
+    main: 'src/main.ts',
+    preload: 'src/preload.ts',
+    'ai-worker': 'src/search/ai-worker.ts',
+  },
   outdir: 'dist',
   outExtension: { '.js': '.cjs' },
   bundle: true,
   platform: 'node',
   target: 'node22',
-  external: ['electron'],
+  external: ['electron', '@huggingface/tokenizers', 'onnxruntime-node', 'onnxruntime-web'],
 })

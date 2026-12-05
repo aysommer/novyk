@@ -3,16 +3,19 @@ import assert from 'node:assert/strict'
 import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { changedChannel, closeChannel, desktopChannel, menuChannel, type MenuAction } from './contract'
+import { aiStatusChannel, changedChannel, closeChannel, desktopChannel, menuChannel, type MenuAction } from './contract'
 import { desktopCommands } from './desktop-api'
 import { Workspaces } from './workspace'
 import { WorkspaceFiles } from './shared/WorkspaceFiles'
+import { ProjectAiSearch } from './search/ProjectAiSearch'
+import { prepareAiSmoke, runAiSmoke } from './search/ai-smoke'
 
 app.commandLine.appendSwitch('disable-background-networking')
 app.commandLine.appendSwitch('disable-component-update')
 
 const renderer = path.join(__dirname, 'renderer', 'index.html')
-const smoke = process.argv.includes('--prototype-smoke')
+const aiSmoke = process.argv.includes('--prototype-ai-smoke')
+const smoke = aiSmoke || process.argv.includes('--prototype-smoke')
 const smokeFixture = path.join(__dirname, '..', 'fixtures', 'prototype.md')
 let window: BrowserWindow | null = null
 
@@ -72,16 +75,27 @@ async function openWindow() {
     },
   })
   window = view
-  const workspaces = new Workspaces(temporary ? path.join(temporary, 'state') : app.getPath('userData'), (token) => {
+  const storage = temporary ? path.join(temporary, 'state') : app.getPath('userData')
+  const workspaces = new Workspaces(storage, (token) => {
     if (!view.isDestroyed()) view.webContents.send(changedChannel, token)
-  })
+  }, (token) => ai.invalidate(token))
+  const ai = new ProjectAiSearch(
+    workspaces,
+    storage,
+    path.join(__dirname, 'ai-worker.cjs'),
+    aiSmoke ? path.resolve('models', 'multilingual-e5-small')
+      : app.isPackaged ? undefined : path.join(app.getAppPath(), 'models', 'multilingual-e5-small'),
+    (status) => {
+      if (!view.isDestroyed()) view.webContents.send(aiStatusChannel, status)
+    },
+  )
   await workspaces.initialize()
   let approvedClose = false
   let queue: Promise<unknown> = Promise.resolve()
   const commands = desktopCommands(workspaces, view, () => {
     approvedClose = true
     setImmediate(() => { if (!view.isDestroyed()) view.close() })
-  })
+  }, ai)
   ipcMain.handle(desktopChannel, async (event, name: unknown, ...args: unknown[]) => {
     if (event.sender !== view.webContents ||
         !event.senderFrame || event.senderFrame !== event.sender.mainFrame ||
@@ -91,6 +105,7 @@ async function openWindow() {
     }
     try {
       if (name === 'searchProject') return await commands.searchProject.dispatch(args)
+      if (name === 'searchAi') return await commands.searchAi.dispatch(args)
       const result = queue.then<unknown>(() => commands[name as keyof typeof commands].dispatch(args))
       queue = result.catch(() => {})
       return await result
@@ -106,6 +121,7 @@ async function openWindow() {
   })
   view.on('closed', () => {
     ipcMain.removeHandler(desktopChannel)
+    void ai.stop()
     workspaces.dispose()
     window = null
   })
@@ -135,8 +151,14 @@ async function openWindow() {
   ]))
 
   try {
-    const sourceFile = temporary ? await prepareSmokeProjects(temporary, workspaces) : null
+    if (temporary && aiSmoke) await prepareAiSmoke(workspaces, temporary)
+    const sourceFile = temporary && !aiSmoke ? await prepareSmokeProjects(temporary, workspaces) : null
     await view.loadFile(renderer)
+
+    if (aiSmoke) {
+      await runAiSmoke(view)
+      console.log('Local AI worker, bilingual ranking, index refresh, stop, and project isolation: OK')
+    }
 
     if (sourceFile) {
       await view.webContents.executeJavaScript(`
@@ -214,7 +236,7 @@ async function openWindow() {
               document.getElementById(tree.getAttribute('aria-activedescendant'))?.getAttribute('aria-label') !== 'example.md') {
             throw new Error('Virtual tree did not maintain a bounded range and the active row')
           }
-          document.querySelector('.quick-link').click()
+          button('Search project').click()
           const input = await waitFor('file finder input', () => document.querySelector('.quick-open input[role=combobox]'))
           await waitFor('mounted finder options', () => document.querySelector('.quick-results [role=option]'))
           if (document.querySelectorAll('.quick-results [role=option]').length > 35) {
@@ -229,12 +251,12 @@ async function openWindow() {
           Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, 'note-1249')
           input.dispatchEvent(new Event('input', { bubbles: true }))
           await waitFor('finder matches beyond the old result limit', () =>
-            document.querySelector('.quick-results [role=option]')?.textContent.includes('note-1249.md'))
+            document.querySelector('.quick-results [role=option]')?.textContent.includes('note-1249'))
           press(input, 'Escape')
           await waitFor('file finder closed', () => !document.querySelector('.quick-open'))
           if (tree.scrollTop <= 20000) throw new Error('Closing the file finder moved the tree')
 
-          document.querySelector('.quick-link').click()
+          button('Search project').click()
           await waitFor('contents search mode', () => button('Contents')).then((mode) => mode.click())
           const contents = await waitFor('contents search field', () =>
             document.querySelector('input[aria-label="Search project contents"]'))
@@ -242,7 +264,8 @@ async function openWindow() {
           contents.dispatchEvent(new Event('input', { bubbles: true }))
           await waitFor('content result with a saved excerpt', () => {
             const result = document.querySelector('.quick-results [role=option]')
-            return result?.textContent.includes('example.md') &&
+            return result?.textContent.includes('Markdown preview') && !result.textContent.includes('.md') &&
+              result.querySelector('mark')?.textContent.toLowerCase() === 'updated' &&
               result.querySelector('.search-excerpt')?.textContent.includes('Updated paragraph.')
           })
           contents.form.requestSubmit()
@@ -273,6 +296,32 @@ async function openWindow() {
           await waitFor('first project document restored', () =>
             document.querySelector('section')?.textContent.includes('Updated paragraph.'))
 
+          const entry = await waitFor('file row for context menu', () => button('note-1249.md'))
+          const bounds = entry.getBoundingClientRect()
+          entry.dispatchEvent(new MouseEvent('contextmenu', {
+            bubbles: true, cancelable: true, button: 2, clientX: bounds.left + 20, clientY: bounds.top + 10,
+          }))
+          const fileMenu = await waitFor('file context menu', () => document.querySelector('[aria-label="Actions for note-1249.md"][role=menu]'))
+          fileMenu.querySelector('[role=menuitem]').click()
+          await waitFor('rename targets the right-clicked file', () =>
+            document.querySelector('[aria-label="Move or rename"][role=dialog] input')?.value === 'note-1249.md')
+          if (!document.querySelector('section')?.textContent.includes('Updated paragraph.')) {
+            throw new Error('Opening a file action changed the open document.')
+          }
+          button('Cancel').click()
+          await waitFor('file action dialog closed', () => !document.querySelector('[aria-label="Move or rename"][role=dialog]'))
+          const fileTree = document.querySelector('.virtual-tree')
+          fileTree.focus()
+          fileTree.dispatchEvent(new KeyboardEvent('keydown', { key: 'F10', shiftKey: true, bubbles: true }))
+          await waitFor('keyboard file context menu', () => document.querySelector('[aria-label="Actions for note-1249.md"][role=menu]'))
+          press(document.activeElement, 'Escape')
+          await waitFor('keyboard context menu closed', () => !document.querySelector('[aria-label="Actions for note-1249.md"][role=menu]'))
+          const inlineMove = await waitFor('inline rename icon', () => button('Move or rename note-1249.md'))
+          inlineMove.click()
+          await waitFor('inline action targets the row', () =>
+            document.querySelector('[aria-label="Move or rename"][role=dialog] input')?.value === 'note-1249.md')
+          button('Cancel').click()
+
           document.querySelector('.workspace-rail [aria-label="Projects"]').click()
           await waitFor('project actions', () => button('Actions for Second workspace')).then((actions) => actions.click())
           const rename = await waitFor('rename menu item', () =>
@@ -295,6 +344,7 @@ async function openWindow() {
     if (temporary) {
       if (!view.isDestroyed()) view.destroy()
       await queue
+      await ai.stop()
       workspaces.dispose()
       await rm(temporary, { recursive: true, force: true })
     }

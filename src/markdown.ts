@@ -46,6 +46,11 @@ export type Heading = {
 }
 
 /**
+ * Plain text belonging to a Markdown section and its optional reader anchor.
+ */
+export type SearchSection = { title: string; anchor?: string; text: string; offset: number }
+
+/**
  * Parses documents and performs source-preserving visual Markdown edits.
  */
 export class MarkdownDocument {
@@ -170,6 +175,42 @@ export class MarkdownDocument {
     }
     visit(MarkdownDocument.parseMarkdown(source))
     return headings
+  }
+
+  /**
+   * Extracts readable section text and uses the same anchors as the outline.
+   */
+  static searchSections(source: string): SearchSection[] {
+    const headings = new Map(MarkdownDocument.outline(source).map((heading) => [heading.offset, heading]))
+    const sections: SearchSection[] = []
+    let heading: Heading | undefined
+    let blocks: string[] = []
+    for (const node of MarkdownDocument.parseMarkdown(source).children) {
+      if (node.type === 'heading') {
+        if (heading || blocks.length) sections.push({
+          title: heading?.title ?? '', anchor: heading?.slug, text: blocks.join('\n\n'), offset: heading?.offset ?? 0,
+        })
+        heading = headings.get(node.position?.start.offset ?? -1)
+        blocks = []
+      } else if (node.type !== 'yaml' && node.type !== 'html') {
+        const text = MarkdownDocument.searchText(node).trim()
+        if (text) blocks.push(text)
+      }
+    }
+    if (heading || blocks.length) sections.push({
+      title: heading?.title ?? '', anchor: heading?.slug, text: blocks.join('\n\n'), offset: heading?.offset ?? 0,
+    })
+    return sections
+  }
+
+  /**
+   * Preserves separation between list items, paragraphs, and table cells.
+   */
+  private static searchText(node: Node): string {
+    if ('children' in node && ['blockquote', 'list', 'listItem', 'table', 'tableRow'].includes(node.type)) {
+      return node.children.map((child) => MarkdownDocument.searchText(child as Node)).join('\n')
+    }
+    return toString(node, { includeHtml: false })
   }
 }
 

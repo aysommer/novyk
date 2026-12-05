@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { useRef, type ReactNode, type RefObject } from 'react'
+import { useRef, useState, type ReactNode, type RefObject } from 'react'
 
 /**
  * Content and focus behavior shared by application dialogs.
@@ -43,14 +43,18 @@ export function Modal({
   onClose,
 }: ModalProps) {
   const openingElement = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null)
+  const [open, setOpen] = useState(true)
   return (
     <Dialog.Root
-      open
+      open={open}
       disablePointerDismissal
-      onOpenChange={(open, details) => {
-        if (open) return
+      onOpenChange={(next, details) => {
+        if (next) return
         if (locked) details.cancel()
-        else onClose()
+        else setOpen(false)
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) onClose()
       }}
     >
       <Dialog.Portal>
