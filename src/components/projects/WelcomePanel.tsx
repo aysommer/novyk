@@ -10,7 +10,7 @@ interface WelcomePanelProps {
   onQuickOpen: () => void
 }
 
-/** Shows initial project controls, project management, or guidance for an empty document pane. */
+/** Shows Projects or the empty document view. */
 export function WelcomePanel({ onForm, onQuickOpen }: WelcomePanelProps) {
   const active = useApp((state) => state.workspace?.active)
   const document = useApp((state) => state.document)

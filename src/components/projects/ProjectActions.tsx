@@ -11,7 +11,7 @@ interface ProjectActionsProps {
   onForm: (form: PanelForm) => void
 }
 
-/** Shows project maintenance choices in a Base UI menu. */
+/** Opens the menu for managing one project. */
 export function ProjectActions({ project, active, busy, onForm }: ProjectActionsProps) {
   return <Menu.Root>
     <Menu.Trigger className="icon-button" aria-label={'Actions for ' + project.name} disabled={busy}><Ellipsis /></Menu.Trigger>

@@ -5,7 +5,7 @@ import { Navigation } from '../shared/Navigation.ts'
 import { DesktopErrors } from '../shared/DesktopErrors.ts'
 import { hasUnsavedChanges, type AppState, type AppStore, type PanelForm, type Project, type Snapshot } from './app-store.ts'
 
-/** Coordinates workspace workflows across the store and the typed Electron bridge. */
+/** Runs workspace commands and applies their results to the renderer store. */
 export class WorkspaceController {
   private refreshing = false
   private pendingRefresh: string | null = null
@@ -14,7 +14,7 @@ export class WorkspaceController {
   private readonly desktop: DesktopApi
   private treeViewport?: { token: string; read: () => number }
 
-  /** Holds the mounted visual editor's draft handle without publishing it as application state. */
+  /** Reads the visual draft directly from the mounted editor. */
   readonly visual: { current: VisualDraft | null } = { current: null }
 
   /** Binds a renderer store and the desktop bridge used for read and write operations. */
@@ -46,12 +46,12 @@ export class WorkspaceController {
     }
   }
 
-  /** Publishes a renderer error or clears the current error when given an empty message. */
+  /** Sets the error text. Pass an empty string to clear it. */
   error(message: string) {
     this.store.setState({ error: message })
   }
 
-  /** Registers the active tree viewport so switches can persist its actual scroll offset. */
+  /** Reads the tree scroll position before switching projects. */
   bindTreeViewport(token: string, read: () => number) {
     const viewport = { token, read }
     this.treeViewport = viewport
@@ -240,7 +240,7 @@ export class WorkspaceController {
     void this.refresh(token)
   }
 
-  /** Processes a watcher update while guarding workspace identity, revisions, and dirty drafts. */
+  /** Refreshes the active project and keeps unsaved text when the file changed on disk. */
   async refresh(token: string) {
     const state = this.store.getState()
     if (state.workspace?.active?.token !== token) return
@@ -348,7 +348,7 @@ export class WorkspaceController {
     return true
   }
 
-  /** Deletes an entry through main after confirming that no draft will be lost inadvertently. */
+  /** Resolves any affected draft before asking Electron main to delete the entry. */
   removeEntry(entry: Entry) {
     return this.run(async () => {
       const state = this.store.getState()
@@ -364,7 +364,7 @@ export class WorkspaceController {
     })
   }
 
-  /** Shows or locates a project, or removes it from the registry without deleting its files. */
+  /** Runs a project action from the recent-project list. Removing the entry leaves the folder on disk. */
   projectAction(action: 'revealProject' | 'locateProject' | 'removeProject', project: Project) {
     return this.run(async () => {
       if (action === 'revealProject') {

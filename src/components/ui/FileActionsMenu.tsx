@@ -8,7 +8,7 @@ interface FileActionsMenuProps {
   onDelete: () => void
 }
 
-/** Provides keyboard-accessible file operations while keeping the main sidebar compact. */
+/** Opens the move, rename, and delete menu for the selected entry. */
 export function FileActionsMenu({ disabled, onMove, onDelete }: FileActionsMenuProps) {
   return <div className="tools file-actions"><Menu.Root>
     <Menu.Trigger disabled={disabled}>File actions <ChevronDown /></Menu.Trigger>

@@ -11,7 +11,7 @@ interface ModalProps {
   onClose: () => void
 }
 
-/** Renders a modal surface with Base UI focus trapping and dismissal. */
+/** Opens a Base UI dialog and returns focus to the opening control. */
 export function Modal({ label, className = '', children, initialFocus, locked = false, onClose }: ModalProps) {
   const openingElement = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null)
   return <Dialog.Root open disablePointerDismissal onOpenChange={(open, details) => {

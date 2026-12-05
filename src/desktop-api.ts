@@ -4,13 +4,13 @@ import path from 'node:path'
 import { type Workspaces } from './workspace'
 import { WorkspaceFiles } from './shared/WorkspaceFiles'
 
-/** Checks that an IPC value is a string. */
+/** Validates a string argument from the renderer. */
 const string = (value: unknown): value is string => typeof value === 'string'
-/** Checks that an IPC value is a Boolean. */
+/** Validates a boolean argument from the renderer. */
 const boolean = (value: unknown): value is boolean => typeof value === 'boolean'
 /** Checks that an IPC value is an array containing only strings. */
 const strings = (value: unknown): value is string[] => Array.isArray(value) && value.every(string)
-/** Accepts a string or the absence of a selected document. */
+/** Accepts a document path or null. */
 const nullableString = (value: unknown): value is string | null => value === null || string(value)
 /** Checks that a scroll offset is finite and nonnegative. */
 const scroll = (value: unknown): value is number =>
@@ -25,7 +25,7 @@ const attachments = new Set([...imageTypes.keys(), '.pdf', '.txt', '.csv', '.mp3
 /** Type guard for an individual IPC command argument. */
 type Validator<T> = (value: unknown) => value is T
 
-/** Pairs a command handler with runtime validation of its argument tuple. */
+/** Checks command arguments before passing them to the handler. */
 function command<Args extends unknown[], Result>(
   validators: { [K in keyof Args]: Validator<Args[K]> },
   run: (...args: Args) => Result,
@@ -42,7 +42,7 @@ function command<Args extends unknown[], Result>(
   }
 }
 
-/** Builds the typed IPC handlers and attaches them to the current workspace. */
+/** Creates the commands exposed by the preload bridge. */
 export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, close: () => void) {
   /** Reads the current workspace and registry snapshot. */
   const snapshot = () => workspaces.snapshot()
@@ -51,7 +51,7 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
   async function pickFolder(title: string) {
     return (await dialog.showOpenDialog(window, { title, properties: ['openDirectory'] })).filePaths[0]
   }
-  /** Prompts for an explicit potentially destructive action. */
+  /** Returns true only if the user picks the named action. */
   async function confirm(message: string, detail: string, action: string) {
     return (await dialog.showMessageBox(window, {
       type: 'warning', message, detail,

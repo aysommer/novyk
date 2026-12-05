@@ -295,7 +295,7 @@ input:not([type="checkbox"]), select { border: 1px solid var(--line-strong); bor
   .save-status { font-size: 11px; }
 }
 
-/* Floating translucent surfaces define the workspace without divider lines. */
+/* Glass surfaces use the workspace background for the blur. */
 :root {
   --ink: #171923;
   --muted: #585e71;

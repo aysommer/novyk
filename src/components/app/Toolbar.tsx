@@ -15,7 +15,7 @@ const modeChoices = (Object.keys(modes) as Mode[]).map((value) => {
 /** Opens settings from the toolbar when the sidebar is collapsed. */
 interface ToolbarProps { onAppearance: () => void }
 
-/** Renders breadcrumbs, mode controls, save status, and view toggles. */
+/** Contains the document path, editor mode, and save controls. */
 export function Toolbar({ onAppearance }: ToolbarProps) {
   const active = useApp((state) => state.workspace?.active)
   const path = useApp((state) => state.document?.path)

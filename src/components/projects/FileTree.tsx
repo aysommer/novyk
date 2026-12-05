@@ -9,7 +9,7 @@ import type { Entry } from '../../workspace'
 
 const rowHeight = 30
 
-/** Stable tree data, selection, and activation for the current workspace session. */
+/** Entries and selection state for one workspace session. */
 interface FileTreeProps {
   token: string
   entries: Entry[]
@@ -19,7 +19,7 @@ interface FileTreeProps {
   onSelect: (entry: Entry) => void
 }
 
-/** Renders only visible file-tree rows while maintaining an accessible keyboard selection. */
+/** Renders the visible tree rows and keeps the keyboard target mounted. */
 export function FileTree({ token, entries, expanded, selected, activeDocument, onSelect }: FileTreeProps) {
   const viewport = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -41,14 +41,14 @@ export function FileTree({ token, entries, expanded, selected, activeDocument, o
     if (element) return workspaceController.bindTreeViewport(token, () => element.scrollTop)
   }, [token])
 
-  /** Moves keyboard focus to a mounted or off-screen row and scrolls it into view. */
+  /** Scrolls the new keyboard target into view. */
   function focus(index: number) {
     if (!rows[index]) return
     setFocused(rows[index].entry.path)
     virtual.scrollToIndex(index, { align: 'auto' })
   }
 
-  /** Implements tree movement, folder expansion, and activation on the container. */
+  /** Handles arrow keys, Home, End, and activation in the file tree. */
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     const row = rows[active]
     if (!row) return

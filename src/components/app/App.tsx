@@ -16,7 +16,7 @@ import { Toolbar } from './Toolbar'
 /** The shell owns the open dialog while forms own their individual inputs. */
 type ShellDialog = { kind: 'appearance' } | { kind: 'quick-open' } | { kind: 'form'; form: PanelForm }
 
-/** Composes the desktop views and connects renderer shortcuts to workspace workflows. */
+/** Mounts the workspace views and handles desktop menu commands and shortcuts. */
 export function App() {
   const [dialog, setDialog] = useState<ShellDialog | null>(null)
   const dark = useDarkTheme()

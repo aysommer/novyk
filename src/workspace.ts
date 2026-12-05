@@ -6,7 +6,7 @@ import {
 import path from 'node:path'
 import { WorkspaceFiles } from './shared/WorkspaceFiles.ts'
 
-/** Registry record identifying a workspace directory and its last-open time. */
+/** A registered folder, its display label, and the time it was last opened. */
 export interface Project {
   id: string
   name: string
@@ -371,7 +371,7 @@ export class Workspaces {
     return scope.file
   }
 
-  /** Decodes the file as UTF-8 and computes a revision of the original bytes. */
+  /** Reads UTF-8 text and hashes the original file bytes for conflict checks. */
   async readDocument(token: string, relative: string): Promise<DocumentData> {
     const file = await this.documentPath(token, relative)
     if (!(await lstat(file)).isFile()) throw new Error('Select a Markdown file.')
@@ -395,7 +395,7 @@ export class Workspaces {
     }
   }
 
-  /** Writes a revision-checked replacement or returns the competing version. */
+  /** Replaces the file only if its revision still matches. Returns the current version on conflict. */
   async saveDocument(token: string, relative: string, expected: string, source: string) {
     const current = await this.currentDocument(token, relative)
     if (current?.revision !== expected) return { saved: false as const, current }
@@ -466,7 +466,7 @@ export class Workspaces {
     return { file, stats }
   }
 
-  /** Removes the verified entry after the caller has collected confirmation. */
+  /** Permanently deletes an entry. The caller must ask for confirmation first. */
   async permanentlyDelete(token: string, relative: string) {
     const entry = await this.entry(token, relative)
     await rm(entry.file, { recursive: entry.stats.isDirectory() })

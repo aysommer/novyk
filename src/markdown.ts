@@ -44,7 +44,7 @@ export class MarkdownDocument {
     return parser.parse(source.replace(/^\uFEFF/, ''))
   }
 
-  /** Serializes AST meaning independently of source positions. */
+  /** Omits byte offsets and line numbers when comparing parse trees. */
   private static fingerprint(nodes: Root['children']) {
     return JSON.stringify(nodes, (key, value: unknown) => key === 'position' ? undefined : value)
   }
@@ -79,12 +79,12 @@ export class MarkdownDocument {
     return MarkdownDocument.fingerprint(MarkdownDocument.parseMarkdown(before).children) === MarkdownDocument.fingerprint(MarkdownDocument.parseMarkdown(after).children)
   }
 
-  /** Retains CRLF for consistently CRLF input. */
+  /** Returns CRLF only when every line break uses CRLF. */
   private static preferredEol(source: string) {
     return source.includes('\r\n') && !source.replaceAll('\r\n', '').includes('\n') ? '\r\n' : '\n'
   }
 
-  /** Rejects any edit that would alter the structure of unedited blocks. */
+  /** Reparses the edited document to check that adjacent blocks still match. */
   private static verifyChange(next: string, expected: Root['children']) {
     if (MarkdownDocument.fingerprint(MarkdownDocument.parseMarkdown(next).children) !== MarkdownDocument.fingerprint(expected)) {
       throw new Error('This change would alter neighboring Markdown. Use Source mode for this change.')
@@ -124,7 +124,7 @@ export class MarkdownDocument {
     return MarkdownDocument.verifyChange(before + prefix + replacement + suffix + rest, expected)
   }
 
-  /** Returns stable GitHub-compatible heading slugs with source offsets. */
+  /** Uses GitHub-style slugs and numbers repeated headings. */
   static outline(source: string): Heading[] {
     const slugger = new GithubSlugger()
     const headings: Heading[] = []

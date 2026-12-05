@@ -7,14 +7,14 @@ import { Modal } from '../ui/Modal'
 
 const rowHeight = 47
 
-/** Indexed project files and the actions available from the finder. */
+/** File tree and selection callbacks for the quick-open dialog. */
 interface QuickOpenProps {
   entries: Entry[]
   onOpen: (entry: Entry) => void
   onClose: () => void
 }
 
-/** Filters file names and paths and exposes all matches through a virtualized combobox. */
+/** Finds files by path and mounts only rows near the viewport and the focused row. */
 export function QuickOpen({ entries, onOpen, onClose }: QuickOpenProps) {
   const input = useRef<HTMLInputElement>(null)
   const [viewport, setViewport] = useState<HTMLDivElement | null>(null)
