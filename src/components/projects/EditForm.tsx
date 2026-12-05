@@ -97,7 +97,12 @@ export function EditForm({
             disabled={submitting}
           />
         </label>
-        {form.kind === 'new-project' ? <p>Leave the name empty to use an existing empty folder.</p> : null}
+        {form.kind === 'new-project' ? (
+          <p>
+            Enter a name to create a subfolder in the location you choose. Leave the name blank to use an empty folder
+            you select or create in the folder picker.
+          </p>
+        ) : null}
         {form.kind === 'move-entry' ? (
           <label>
             Destination

@@ -35,7 +35,7 @@ The disk image contains an ad hoc signed app for local installation. For distrib
 
 ## Use the editor
 
-- Choose **Open folder** to register an existing directory. **Create project** makes a folder under the directory you select. Leave the name blank to register an empty directory.
+- Choose **Open folder** to register an existing directory. In **Create project**, enter a name to create a subfolder in the location you choose. Leave the name blank to select or create an empty project folder in the folder picker.
 - Use the **Projects** view to reopen projects. Open a project's actions menu to rename its label, show its folder, locate a missing folder, or remove it from the list. Removing a project from the list leaves its files on disk.
 - Press Ctrl/Cmd+K to find a file by name or path. The file tree supports creating, moving, renaming, and deleting entries. Deletion uses the system trash when available. Permanent deletion requires confirmation.
 - Use **Read** for the rendered document and its outline. In **Visual**, double-click a block to edit it or press `/` at the start of a block to insert one. Use **Source** for frontmatter, comments, and syntax the visual editor cannot preserve.

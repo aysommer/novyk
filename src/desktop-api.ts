@@ -70,10 +70,14 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
   const snapshot = () => workspaces.snapshot()
   const filters = [{ name: 'Markdown', extensions: ['md', 'markdown'] }]
   /**
-   * Prompts for a directory and returns the selected path, if any.
+   * Prompts for a directory, optionally enabling folder creation in the picker.
    */
-  async function pickFolder(title: string) {
-    return (await dialog.showOpenDialog(window, { title, properties: ['openDirectory'] })).filePaths[0]
+  async function pickFolder(title: string, allowCreation = false) {
+    const { canceled, filePaths } = await dialog.showOpenDialog(window, {
+      title,
+      properties: allowCreation ? ['openDirectory', 'createDirectory'] : ['openDirectory'],
+    })
+    return canceled ? undefined : filePaths[0]
   }
   /**
    * Returns true only if the user picks the named action.
@@ -94,7 +98,7 @@ export function desktopCommands(workspaces: Workspaces, window: BrowserWindow, c
       return snapshot()
     }),
     createProject: command([string], async (name) => {
-      const folder = await pickFolder(name ? 'Select the parent folder' : 'Select an empty project folder')
+      const folder = await pickFolder(name ? 'Select the parent folder' : 'Select or create an empty project folder', true)
       if (!folder) return null
       await workspaces.createProject(folder, name)
       return snapshot()
