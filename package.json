@@ -39,7 +39,8 @@
     "test": "node --test --test-isolation=none scripts/*.test.mjs",
     "test:electron": "electron . --prototype-smoke",
     "test:model": "node scripts/model-check.mjs",
-    "package:win": "npm run build && electron-builder --win nsis --x64"
+    "package:win": "npm run build && electron-builder --win nsis --x64",
+    "package:mac": "npm run build && electron-builder --mac --publish never -c.mac.identity=- -c.mac.hardenedRuntime=false -c.mac.notarize=false"
   },
   "devDependencies": {
     "@huggingface/transformers": "4.3.2",

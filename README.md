@@ -12,6 +12,27 @@ npm run build
 npm start
 ```
 
+## Install on macOS
+
+On the Mac where you want to install novyk, use Node.js 24 or later for your Mac's architecture. To run novyk from the checkout, follow [Run locally](#run-locally). To install it in Applications, clone the repository and build a disk image.
+
+```sh
+git clone https://github.com/aysommer/novyk.git
+cd novyk
+npm ci
+```
+
+Run the command for your Mac.
+
+| Mac | Command |
+| --- | --- |
+| Apple silicon | `npm run package:mac -- --arm64` |
+| Intel | `npm run package:mac -- --x64` |
+
+Open the `.dmg` in `release/`, drag **novyk** into **Applications**, and launch it from there. Eject the disk image after copying the app.
+
+The disk image contains an ad hoc signed app for local installation. For distribution to other Macs, sign the app with a Developer ID Application certificate and notarize the build with Apple.
+
 ## Use the editor
 
 - Choose **Open folder** to register an existing directory. **Create project** makes a folder under the directory you select. Leave the name blank to register an empty directory.

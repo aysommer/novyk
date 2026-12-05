@@ -6,6 +6,9 @@ files:
   - dist/**
   - fixtures/prototype.md
   - '!node_modules/**'
+mac:
+  target:
+    - dmg
 win:
   target:
     - nsis
